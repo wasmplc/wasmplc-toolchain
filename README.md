@@ -112,11 +112,13 @@ An `.aot` file made here is the native `wamrc`'s to the byte
 (`test/aot.mjs`). There is none for the target `host`: a browser has no such
 machine.
 
-**An engineering server runs the same files** in Wasmtime, as its own
-fallback: `dist/server-tools/` is the compilers laid out for it
-(`tools/server-tools.mjs`), with `wasm-opt.wasm` (`tools/wasm-opt.sh`) in
-place of `binaryen.js`, which needs a page or Node. Everything here that
-throws does so in Wasm 3.0's form (`exnref`), the only one Wasmtime runs.
+**An engineering server runs the same files** in Wasmtime, from the same
+folder: `dist/` is the one layout, and `wasm-tool/` finds each compiler by
+`manifest.json` as a browser does (`wasmplc-wasm-tool --unpack` lays out
+the `sysroot` pack beside itself, which `zig cc` reads as files). The one
+file only a server runs is `wasm-opt.wasm` (`tools/wasm-opt.sh`), in place of
+`binaryen.js`, which needs a page or Node. Everything here that throws does
+so in Wasm 3.0's form (`exnref`), the only one Wasmtime runs.
 
 **A program is the native build's to the byte**, Structured Text and
 MicroPython (`test/program.mjs`), when both are given the same
@@ -149,9 +151,8 @@ Three packs hold the files the tools read (`tools/pack.mjs`):
   only the program: about half a second for a MicroPython program
 
 A WasmPLC server gives its Workbench these files to build with on the
-user's computer. `tools/toolchain-files.mjs <server tools>
-<wasmplc-build.wasm> <server dir> <core dir> <out>` makes the folder it
-gives them from: each file named by its content, with a `manifest.json`.
+user's computer, from `dist/` as it is: each file named by its content,
+with the `manifest.json`.
 
 ## Building
 

@@ -147,14 +147,36 @@ fn code_made_for_this_kind_of_cpu_is_kept_and_other_code_made_again() {
     runs();
 }
 
-/// `bin/<name>`, a link to the runner, with `wasm/` beside `bin/`.
+/// `bin/<name>`, a link to the runner, with `toolchain/` beside `bin/`.
 fn installed_as(name: &str, folder: &Path) -> PathBuf {
     let bin = folder.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::create_dir_all(folder.join("wasm/zig")).unwrap();
+    std::fs::create_dir_all(folder.join("toolchain")).unwrap();
     let link = bin.join(name);
     std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_wasmplc-wasm-tool"), &link).unwrap();
     link
+}
+
+/// The toolchain's manifest, as far as a server's compilers read it.
+const MANIFEST: &str = r#"{"build": {
+    "files": {"cc": {"file": "cc-1a2b.wasm"}, "iecf": {"file": "iecf-cli-3c4d.wasm"},
+              "sysroot": {"file": "sysroot-5e6f.pack"}},
+    "identity": {"cc": {"compiler": "zig", "version": "9.8.7"}}}}"#;
+
+/// A pack as tools/pack.mjs writes one.
+fn pack(files: &[(&str, &str)]) -> Vec<u8> {
+    let index: Vec<(&str, usize)> = files
+        .iter()
+        .map(|(path, text)| (*path, text.len()))
+        .collect();
+    let index = serde_json::to_vec(&index).unwrap();
+    let mut pack = b"WPK1".to_vec();
+    pack.extend(u32::try_from(index.len()).unwrap().to_le_bytes());
+    pack.extend(index);
+    for (_, text) in files {
+        pack.extend(text.as_bytes());
+    }
+    pack
 }
 
 fn started(link: &Path, arguments: &[&str]) -> Output {
@@ -162,30 +184,86 @@ fn started(link: &Path, arguments: &[&str]) -> Output {
 }
 
 #[test]
-fn started_as_a_compiler_it_is_that_one() {
+fn started_as_a_compiler_it_is_the_one_the_manifest_names() {
     let folder = tempfile::tempdir().unwrap();
     let link = installed_as("iecf", folder.path());
+    let toolchain = folder.path().join("toolchain");
+    std::fs::write(toolchain.join("manifest.json"), MANIFEST).unwrap();
     let text = wat::parse_str(ends_with(7)).unwrap();
-    std::fs::write(folder.path().join("wasm/iecf.wasm"), text).unwrap();
+    std::fs::write(toolchain.join("iecf-cli-3c4d.wasm"), text).unwrap();
     let done = started(&link, &["check"]);
     assert_eq!(done.status.code(), Some(7), "{done:?}");
+    // One the manifest does not name is none, whatever files are there.
+    let other = installed_as("mpy-cross", folder.path());
+    std::fs::write(toolchain.join("mpy-cross.wasm"), "").unwrap();
+    let refused = started(&other, &[]);
+    assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("names no mpy-cross"));
 }
 
 #[test]
-fn zig_is_its_cc_and_the_version_said_beside_it() {
+fn zig_is_its_cc_with_the_unpacked_headers_and_the_version_the_manifest_says() {
     let folder = tempfile::tempdir().unwrap();
     let link = installed_as("zig", folder.path());
+    let toolchain = folder.path().join("toolchain");
+    std::fs::write(toolchain.join("manifest.json"), MANIFEST).unwrap();
     // Its own folder, and zig's headers.
     let text = wat::parse_str(COUNTS_ITS_FOLDERS).unwrap();
-    std::fs::write(folder.path().join("wasm/cc.wasm"), text).unwrap();
-    let identity = r#"{"cc": {"compiler": "zig", "version": "9.8.7"}}"#;
-    std::fs::write(folder.path().join("wasm/identity.json"), identity).unwrap();
+    std::fs::write(toolchain.join("cc-1a2b.wasm"), text).unwrap();
+    let sysroot = toolchain.join("sysroot-5e6f.pack");
+    std::fs::write(
+        &sysroot,
+        pack(&[("/zig/lib/a.h", "one"), ("/zig/rt/libc.a", "two")]),
+    )
+    .unwrap();
+    // Not unpacked, it says how; it writes nothing beside its compilers.
+    let not_yet = started(&link, &["cc", "-c"]);
+    assert_eq!(not_yet.status.code(), Some(2), "{not_yet:?}");
+    assert!(String::from_utf8_lossy(&not_yet.stderr).contains("--unpack"));
+    let unpacked = runner(folder.path(), &["--unpack", sysroot.to_str().unwrap()]);
+    assert!(unpacked.status.success(), "{unpacked:?}");
+    let header = toolchain.join("sysroot-5e6f/zig/lib/a.h");
+    assert_eq!(std::fs::read_to_string(header).unwrap(), "one");
     let version = started(&link, &["version"]);
     assert_eq!(String::from_utf8_lossy(&version.stdout), "9.8.7\n");
     assert_eq!(started(&link, &["cc", "-c"]).status.code(), Some(2));
     let refused = started(&link, &["build-exe"]);
     assert!(!refused.status.success());
     assert!(String::from_utf8_lossy(&refused.stderr).contains("zig cc"));
+}
+
+#[test]
+fn the_compilers_of_a_server_are_the_ones_the_manifest_names() {
+    let folder = tempfile::tempdir().unwrap();
+    let files = r#"{"build": {"files": {"cc": {"file": "cc-1.wasm"}, "iecf": {"file": "iecf-cli-2.wasm"},
+        "mpy-cross": {"file": "mpy-cross-3.wasm"}, "wasm-opt": {"file": "wasm-opt-4.wasm"},
+        "wamrc": {"file": "wamrc-5.wasm"}, "wasmplc-build": {"file": "wasmplc-build-6.wasm"}}}}"#;
+    std::fs::write(folder.path().join("manifest.json"), files).unwrap();
+    let here = folder.path().to_str().unwrap();
+    let said = runner(folder.path(), &["--compilers", here]);
+    let names: Vec<String> = String::from_utf8_lossy(&said.stdout)
+        .lines()
+        .map(|line| line.rsplit('/').next().unwrap().to_owned())
+        .collect();
+    let wanted = [
+        "cc-1.wasm",
+        "iecf-cli-2.wasm",
+        "mpy-cross-3.wasm",
+        "wasm-opt-4.wasm",
+        "wamrc-5.wasm",
+    ];
+    assert_eq!(names, wanted, "{said:?}");
+}
+
+#[test]
+fn a_pack_that_would_write_outside_its_folder_is_refused_whole() {
+    let folder = tempfile::tempdir().unwrap();
+    let bad = folder.path().join("bad.pack");
+    std::fs::write(&bad, pack(&[("/zig/a.h", "one"), ("/../escaped", "two")])).unwrap();
+    let refused = runner(folder.path(), &["--unpack", bad.to_str().unwrap()]);
+    assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+    assert!(!folder.path().join("bad").exists());
+    assert!(!folder.path().join("escaped").exists());
 }
 
 #[test]

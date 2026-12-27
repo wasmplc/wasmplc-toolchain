@@ -7,8 +7,12 @@
 //!
 //! Started by the name of a compiler - a link to it named `zig`, `iecf`,
 //! `mpy-cross` or `wasm-opt`, beside `wasmplc-build` - it is that compiler,
-//! from the folder `wasm/` next to the link's own (`named.rs`): what builds
-//! programs needs to know nothing of WebAssembly.
+//! as the manifest of the folder `toolchain/` next to the link's own names
+//! it (`named.rs`): what builds programs needs to know nothing of
+//! WebAssembly. `--unpack` lays out a pack of that folder beside itself:
+//! zig's headers and C runtime, which `zig cc` reads as files.
+//! `--compilers` names the files of that folder a server runs, one a line:
+//! what a package prepares.
 //!
 //! `--prepare` makes the tool's machine code for this CPU and keeps it
 //! beside the tool (seconds, once). Without it every run makes it again
@@ -251,6 +255,18 @@ fn answered(program: &str, arguments: Vec<String>) -> Result<u8, String> {
             }
             Ok(0)
         }
+        Some((first, [folder])) if first == "--compilers" => {
+            for compiler in named::of_a_server(Path::new(folder))? {
+                println!("{}", compiler.display());
+            }
+            Ok(0)
+        }
+        Some((first, packs)) if first == "--unpack" && !packs.is_empty() => {
+            for pack in packs {
+                named::unpack(Path::new(pack))?;
+            }
+            Ok(0)
+        }
         Some((first, tools)) if first == "--be-prepared" && !tools.is_empty() => {
             // Each one, whatever came of the one before.
             let refused: Vec<String> = tools
@@ -276,7 +292,9 @@ fn answered(program: &str, arguments: Vec<String>) -> Result<u8, String> {
         _ => Err("usage: wasmplc-wasm-tool TOOL.wasm [ARGUMENT...]\n       \
              wasmplc-wasm-tool --prepare TOOL.wasm...\n       \
              wasmplc-wasm-tool --prepare-for x86_64|aarch64 TOOL.wasm...\n       \
-             wasmplc-wasm-tool --be-prepared TOOL.wasm..."
+             wasmplc-wasm-tool --be-prepared TOOL.wasm...\n       \
+             wasmplc-wasm-tool --unpack FILE.pack...\n       \
+             wasmplc-wasm-tool --compilers TOOLCHAIN-FOLDER"
             .to_owned()),
     }
 }

@@ -15,11 +15,19 @@
 #                             program for wasm32-unknown-unknown links)
 #   dist/<name>-<hash>.wasm   wamrc, a program to a controller's own machine
 #                             code (wamrc/build.sh), with the build's files
-#   dist/server-tools/        the same compilers and wasm-opt.wasm, laid out for
-#                             an engineering server (tools/server-tools.mjs)
-#   dist/manifest.json        {checkers: {name: {file, size, sha256, identity}},
+#   dist/<name>-<hash>.wasm   wasm-opt, the command (tools/wasm-opt.sh): what an
+#                             engineering server runs where a page runs binaryen.js
+#   dist/manifest.json        {format: 2,
+#                              checkers: {name: {file, size, sha256, identity}},
 #                              build: {files: {name: {file, size, sha256}}, identity},
 #                              rust: {files: {...}, identity}}
+#
+# dist/ is THE layout: a browser takes its files by the manifest, and so does
+# an engineering server's runner (wasm-tool/src/named.rs), whose package is
+# this folder as it is. There was a second one for a server
+# (dist/server-tools) and a third made from that for browsers, until
+# 2026-12-27: three scripts, three manifests, and a package that built and
+# tested other files than these.
 #
 #   IECF_DIR    the iecf checkout (default ../iecf)
 #   MPY_DIR     the MicroPython checkout (default ../micropython)
@@ -108,10 +116,17 @@ node --experimental-wasm-exnref tools/prebuild.mjs "$T"
 wamrc/build.sh "$B/wamrc"
 cp "$B/wamrc/wamrc.wasm" "$T/"
 tools/wasm-opt.sh "$T/wasm-opt.wasm"
-node tools/server-tools.mjs "$T" dist/server-tools
+# The same builds with wasm-opt.wasm where a page has binaryen.js: what a
+# server runs, and a page given a server's files. The objects kept are the same.
+mkdir -p "$B/as-a-server"
+for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wasm-opt.wasm sysroot.pack sources.pack; do
+  ln -sf "$T/$f" "$B/as-a-server/$f"
+done
+node --experimental-wasm-exnref tools/prebuild.mjs "$B/as-a-server"
+cmp "$T/objects.pack" "$B/as-a-server/objects.pack"
 # In dist/ by content: iecf's as iecf-cli, beside iecf's checker.
 : > "$B/build-files"
-for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wamrc.wasm binaryen.js sysroot.pack sources.pack objects.pack; do
+for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wamrc.wasm wasm-opt.wasm binaryen.js sysroot.pack sources.pack objects.pack; do
   sha=$(sha256sum "$T/$f" | cut -d' ' -f1)
   stem=${f%.*}
   [ "$stem" = iecf ] && stem=iecf-cli
@@ -133,7 +148,7 @@ for f in rustc.wasm rust.pack; do
 done
 node --input-type=module -e "
   import { readFileSync, statSync, writeFileSync } from 'node:fs';
-  const m = JSON.parse(readFileSync('$B/manifest.json', 'utf8'));
+  const m = { format: 2, ...JSON.parse(readFileSync('$B/manifest.json', 'utf8')) };
   const list = (f) => {
     const files = {};
     for (const line of readFileSync(f, 'utf8').trim().split('\n')) {
@@ -146,7 +161,7 @@ node --input-type=module -e "
   const rust = list('$B/rust-files');
   const pins = JSON.parse(readFileSync('pins.json', 'utf8'));
   m.build = { files, identity: { cc: { compiler: 'zig', version: '$ZIG_VERSION' }, compiler: m.checkers.iecf.identity,
-    micropython: pins.micropython.revision,
+    micropython: pins.micropython.revision, binaryen: pins.binaryen.version,
     wamrc: JSON.parse(readFileSync('$B/wamrc/identity.json', 'utf8')), 'wasmplc-toolchain': '$(git -C "$HERE" rev-parse HEAD)' } };
   m.rust = { files: rust, identity: { compiler: 'rustc', version: pins.rust.version, commit: pins.rust.revision.slice(0, 12) } };
   writeFileSync('dist/manifest.json', JSON.stringify(m, null, 2) + '\n');

@@ -28,7 +28,7 @@
 #   18.4, and an iPhone on iOS 17 could build nothing (2026-12-24). The
 #   checker stays in it. mpy-cross is ALSO made in the exnref form from it,
 #   by wasm-opt --emit-exnref: the only form Wasmtime runs (the engineering
-#   server, tools/server-tools.mjs), and what a browser that has exnref is
+#   server), and what a browser that has exnref is
 #   given (the Workbench's build.ts asks the browser). c_longjmp_tag.s
 #   defines the tag zig's libc leaves undefined;
 # - the collector never frees (gccollect_wasm.c): a stack scan cannot see
