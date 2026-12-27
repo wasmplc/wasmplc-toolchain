@@ -14,7 +14,7 @@
 // has is refused, never guessed.
 //
 //   node gen-cc.mjs <zig> <out>
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -60,9 +60,13 @@ const PROFILES = [
 ];
 
 const lib = join(dirname(zig), "lib");
-const work = join(out, "work");
-rmSync(work, { recursive: true, force: true });
-mkdirSync(work);
+rmSync(join(out, "work"), { recursive: true, force: true });
+mkdirSync(join(out, "work"));
+// Its real name: zig says the folder it runs in by that, and through a link
+// in <out>'s path neither test below saw it - cc.wasm then gave every
+// object it compiled this machine's folder as its compilation directory
+// (2026-12-26, a checkout reached by a link).
+const work = realpathSync(join(out, "work"));
 writeFileSync(join(work, "in.c"), "int f(void) { return 0; }\n");
 writeFileSync(join(work, "in.cpp"), "int f() { return 0; }\n");
 writeFileSync(join(work, "obj.o"), "");
@@ -115,7 +119,7 @@ const profiles = PROFILES.map((profile) => {
     for (const slot of ["@SYS@", "@DI@", "@IN@", "@OUT@"])
       if (!cmd.includes(slot)) throw new Error(`no ${slot} in zig's cc1 for ${profile.join(" ")}`);
   }
-  if (cmd.some((a) => a.includes(work) || a.includes(lib))) throw new Error(`a path of this machine is left in ${cmd.join(" ")}`);
+  if (cmd.some((a) => a.includes(work) || a.includes(lib) || a.includes(process.env.HOME || "\0"))) throw new Error(`a path of this machine is left in ${cmd.join(" ")}`);
   return { key: profile.join(" "), link, cmd };
 });
 

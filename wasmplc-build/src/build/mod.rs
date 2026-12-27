@@ -480,6 +480,36 @@ fn temp_dir(prefix: &str) -> Result<tempfile::TempDir, Exit> {
         .map_err(|e| Exit::uncaught(os_error_class(&e), e))
 }
 
+/// The split VM's C, in a folder named by its own text - not in the
+/// build's temporary folder, whose random name the compiler writes into
+/// the object's debug information beside the file's: the VM's object is
+/// kept and packed (objects.pack), and with that name in it the same VM
+/// was another file from every build. Written whole or not at all:
+/// another build may be compiling the same file.
+fn write_vm_split(text: &str) -> Result<PathBuf, Exit> {
+    use sha2::{Digest, Sha256};
+    let digest: String = Sha256::digest(text.as_bytes())
+        .iter()
+        .take(10)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let dir = tempfile::env::temp_dir().join(format!("wasmplc-toolchain-vm-{digest}"));
+    let path = dir.join("py_vm_split.c");
+    if std::fs::read_to_string(&path).is_ok_and(|have| have == text) {
+        return Ok(path);
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| os_failure(&e, &dir))?;
+    // Beside it under a name of its own, then renamed onto it.
+    let own = tempfile::Builder::new()
+        .prefix("writing-")
+        .tempdir_in(&dir)
+        .map_err(|e| os_failure(&e, &dir))?;
+    let part = own.path().join("py_vm_split.c");
+    std::fs::write(&part, text).map_err(|e| os_failure(&e, &part))?;
+    std::fs::rename(&part, &path).map_err(|e| os_failure(&e, &path))?;
+    Ok(path)
+}
+
 fn cmd_spec(args: &Args) -> Result<(), Exit> {
     let spec_path = args.spec.clone().expect("a required positional");
     let out = args.out.clone().expect("a required option");
@@ -1623,7 +1653,7 @@ fn cmd_st(args: &Args) -> Result<(), Exit> {
         // build is not measured.
         if !py_debug {
             // The bytecode loop split from its setjmp (wasm_eh::split_vm),
-            // written beside the build's other generated C.
+            // written where its text says (write_vm_split).
             let vm = embed_dir.join("py").join("vm.c");
             let text = std::fs::read_to_string(&vm).map_err(|e| os_failure(&e, &vm))?;
             let split = wasm_eh::split_vm(&text).map_err(|why| {
@@ -1633,8 +1663,7 @@ fn cmd_st(args: &Args) -> Result<(), Exit> {
                     path_text(&vm)
                 ))
             })?;
-            let split_path = gen_dir.join("py_vm_split.c");
-            std::fs::write(&split_path, split).map_err(|e| os_failure(&e, &split_path))?;
+            let split_path = write_vm_split(&split)?;
             for source in py_sources.iter_mut() {
                 if *source == vm {
                     *source = split_path.clone();
