@@ -29,13 +29,7 @@ TOOLCHAIN=$(cd "$(dirname "$0")/.." && pwd)
 . "$TOOLCHAIN/llvm/env.sh"
 mkdir -p "$LLVM"
 
-if [ ! -x "$SDK/bin/clang++" ]; then
-  mkdir -p "$TOOLCHAIN/llvm/build/sdk"
-  TGZ=$TOOLCHAIN/llvm/build/sdk/wasi-sdk.tar.gz
-  curl -sSfL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${SDK_VERSION%%.*}/wasi-sdk-$SDK_VERSION-x86_64-linux.tar.gz" -o "$TGZ"
-  echo "$SDK_SHA256  $TGZ" | sha256sum -c --quiet
-  tar xzf "$TGZ" -C "$TOOLCHAIN/llvm/build/sdk" && rm "$TGZ"
-fi
+"$TOOLCHAIN/tools/wasi-sdk.sh" >/dev/null
 
 if [ ! -f "$LLVM/src/.patched" ]; then
   rm -rf "$LLVM/src"

@@ -1,0 +1,98 @@
+# MicroPython's part (RELEASES.md): sources/micropython pointed at a release of
+# MicroPython is built to WebAssembly, tested alone (the tool test), and
+# published here as the release micropython-v<version>-wasm-build<BUILD>.
+# Nothing else starts it but this file changing. A release that is there
+# already is not published again.
+#
+# The VM is in it: the C that programs are compiled with is of the same commit
+# as the mpy-cross that writes their bytecode.
+name: micropython
+
+on:
+  push:
+    branches: [main]
+    paths: [sources/micropython, .github/workflows/micropython.yml]
+
+permissions:
+  contents: read
+
+concurrency: micropython
+
+env:
+  # Which build of this MicroPython it is: one more to publish the same
+  # MicroPython again (micropython/ or the VM's configuration in
+  # wasmplc-build/mpy/ changed), 1 again at a new MicroPython.
+  BUILD: 1
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The Rust of rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: sources/micropython is a release of MicroPython
+        id: release
+        run: |
+          micropython="$(tools/source.sh micropython)"
+          tag="$(git -C "$micropython" describe --tags --exact-match --match 'v*')"
+          case "$tag" in *preview*|*rc*) echo "$tag is no release" >&2; exit 1;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: micropython/build.sh "$RUNNER_TEMP/micropython"
+      - name: The server's runner
+        run: cargo build --locked --release -p wasmplc-wasm-tool
+
+      - name: "Tool test: the checker, mpy-cross and the VM"
+        run: node --no-warnings test/micropython.mjs "$RUNNER_TEMP/micropython" target/release/wasmplc-wasm-tool
+
+      - name: Pack
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          mkdir "$RUNNER_TEMP/files"
+          cd "$RUNNER_TEMP/micropython"
+          cp stamped.wasm "$RUNNER_TEMP/files/micropython.wasm"
+          cp vm.tar "$RUNNER_TEMP/files/micropython-vm.tar"
+          cp mpy-cross.wasm mpy-cross-legacy.wasm "$RUNNER_TEMP/files/"
+          cd "$GITHUB_WORKSPACE"
+          tools/package-part.sh micropython "${TAG#v}" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/files/*
+      - uses: actions/upload-artifact@v6
+        with:
+          name: micropython
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  publish:
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.build-and-test.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: micropython
+          path: release
+      - name: The release, unless it is there
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          release="micropython-$TAG-wasm-build$BUILD"
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$release is published already"
+            exit 0
+          fi
+          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "MicroPython ${TAG#v} for WebAssembly, build $BUILD" \
+            --notes "The checker (micropython.wasm), the compiler (mpy-cross.wasm, and mpy-cross-legacy.wasm for a browser without exnref; WASI) and the VM's C (micropython-vm.tar) of [MicroPython ${TAG#v}](https://github.com/micropython/micropython/releases/tag/$TAG), built by this repository." \
+            release/*

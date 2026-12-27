@@ -31,8 +31,9 @@ cp "$TOOLCHAIN/LICENSE-APACHE" "$TOOLCHAIN/LICENSE-MIT" "$work/$name/"
 for f in "$source"/LICENSE* "$source"/COPYING*; do
   [ ! -f "$f" ] || cp "$f" "$work/$name/licenses/$part-$(basename "$f")"
 done
-# Rust's own library is in every file rustc makes.
-cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$work/$name/licenses/rust-COPYRIGHT-library.html"
+# The C library is in every file, Rust's own library in those rustc makes.
+cp -r "$TOOLCHAIN/tools/licenses/wasi-libc" "$work/$name/licenses/"
+[ ! -f "$source/Cargo.toml" ] || cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$work/$name/licenses/rust-COPYRIGHT-library.html"
 node -e '
   const { readFileSync, writeFileSync } = require("fs");
   const { basename, join } = require("path");

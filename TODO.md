@@ -25,8 +25,17 @@ smaller and as fast; the tests that build and run programs passed. Not tried:
    from the build now and then, as Aro does. It costs whoever writes only C a
    first download of 6.9 MB in place of 0.6 MB (compressed).
 3. **`llvm/wasi.patch` becomes a commit of the fork**, and the fork is tagged.
-4. **What still uses zig then**: MicroPython's tools (wasi-sdk's clang could
-   build them; not tried) and wasmplc-core's screen drawer (below).
+4. **What still uses zig then**: wasmplc-core's screen drawer (below).
+   (MicroPython's tools are built by wasi-sdk since 2026-12-27.)
+
+## MicroPython's VM from its release
+
+`micropython/build.sh` makes the VM's C beside `mpy-cross`, and the release
+has both (`RELEASES.md`). `wasmplc-build` and `tools/pack.mjs` still take it
+from `wasmplc-build/mpy/micropython_embed` and `debug/micropython_embed`,
+which a person makes with `make`, and nothing checks that they are of
+`mpy-cross`'s version. They are to take it from the release, and the two
+Makefiles' folders go.
 
 ## `cc`: accept more than the calls wasmplc-build makes
 

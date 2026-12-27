@@ -4,8 +4,8 @@ Every compiler here is somebody's program built to WebAssembly: iecf's,
 MicroPython's, zig's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
-**Status: iecf's part has its workflow (`.github/workflows/iecf.yml`), and
-the other tools do not yet.** Until they do, `build.sh` builds everything on
+**Status: iecf's and MicroPython's parts have their workflows
+(`.github/workflows/`), and the other tools do not yet.** Until they do, `build.sh` builds everything on
 one machine. The toolchain test waits for every tool to have a release here.
 
 ## The rule
@@ -71,7 +71,7 @@ has it.
 | Released here | Follows the releases of |
 |---|---|
 | `iecf`: the checker and the compiler | iecf |
-| `micropython`: the checker and `mpy-cross` | MicroPython |
+| `micropython`: the checker, `mpy-cross`, and the VM's C | MicroPython |
 | `cc`: the C and C++ compiler, the one checker for both, the sysroot | WasmPLC's LLVM fork |
 | `wasm-opt`: the command and `binaryen.js` | Binaryen |
 | `wamrc` | WasmPLC's WAMR fork |
@@ -82,6 +82,16 @@ it is today.
 
 `wasmplc-build`, the module kit, the runner and `js/` are this repository's
 own code, not a tool built from another's release: the toolchain test is their test.
+
+**MicroPython's compiler and its VM are one release.** `mpy-cross` writes a
+program's bytecode, and the VM that runs it is C, which `cc` compiles into that
+program. Of two versions they may not fit, and MicroPython notices only when
+its bytecode format has another number. So `micropython/build.sh` makes both
+from the same commit, the tool test runs the one's bytecode on the other, and
+they are published together. A new MicroPython is then one new release. The
+VM that `objects.pack` has compiled already is compiled from it. A program
+already on a controller has its own VM in it and is not touched; it gets the
+new one when it is built again.
 
 ## LLVM: WasmPLC's fork is the base
 
@@ -98,7 +108,7 @@ is inside the pinned zig:
                         |
                         v
                  our LLVM fork            also zig's: the C checker (Aro),
-                        |                 MicroPython's tools, core's screen code
+                        |                 core's screen code
         +---------------+---------------+
         v               v               v
  cc + C++ checker     wamrc           rustc
@@ -118,7 +128,7 @@ Before `cc` is first released:
       wamrc           rustc    cc + one checker  <---+
                                 for C and C++
 
- on their own:  iecf <- Rust    wasm-opt <- Binaryen    micropython
+ on their own:  iecf <- Rust    wasm-opt <- Binaryen    micropython <- wasi-sdk
 ```
 
 - **The fork picks the LLVM version**, not zig. It moves when Espressif's part
