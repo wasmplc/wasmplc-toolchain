@@ -47,6 +47,7 @@ for f in cxa_exception cxa_personality cxa_exception_storage fallback_malloc; do
 done
 "$SDK/bin/clang" --target=wasm32-wasip1 -O2 -DNDEBUG -w $EH -D_LIBUNWIND_HAS_NO_THREADS -D_LIBUNWIND_HIDE_SYMBOLS -fdeclspec \
   -I"$L/libunwind/include" -I"$L/libunwind/src" -c "$L/libunwind/src/Unwind-wasm.c" -o "$B/eh/unwind.o"
+"$SDK/bin/clang" --target=wasm32-wasip1 -O2 -c "$TOOLCHAIN/wasm-opt/flock.c" -o "$B/eh/flock.o"
 
 if [ ! -f "$B/build/build.ninja" ]; then
   # A copy: Binaryen's build asks for folders its tests' submodules have.
