@@ -7,18 +7,25 @@
 // Each program is built as its .cycles file says, and once more with no
 // extension, which many need: iecf then says what is wrong, and that is
 // compared too.
-import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { WASI } from "node:wasi";
+
+if (process.argv[2] === "--in-node") {
+  // One run of the command, in a process of its own: Node 22 crashes when
+  // hundreds of them follow each other in one.
+  const [wasm, ...args] = process.argv.slice(3);
+  const wasi = new WASI({ version: "preview1", args: ["iecf", ...args], preopens: { ".": process.cwd() }, returnOnExit: true });
+  process.exit(wasi.start(new WebAssembly.Instance(new WebAssembly.Module(readFileSync(wasm)), wasi.getImportObject())));
+}
 
 const [wasm, native, sources, runner] = process.argv.slice(2).map((p) => resolve(p));
 if (!sources) {
   console.error("usage: node test/iecf-cli.mjs <iecf-cli.wasm> <native iecf> <iecf's sources> [<wasmplc-wasm-tool>]");
   process.exit(2);
 }
-const module = new WebAssembly.Module(readFileSync(wasm));
 const work = mkdtempSync(join(tmpdir(), "iecf-cli-"));
 process.on("exit", () => rmSync(work, { recursive: true, force: true }));
 
@@ -27,19 +34,7 @@ const spawned = (program, args, cwd) => {
   if (r.error) throw r.error;
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 };
-const inNode = (args, cwd) => {
-  const files = ["stdout", "stderr"].map((name) => join(work, name));
-  const [stdout, stderr] = files.map((f) => openSync(f, "w"));
-  const wasi = new WASI({ version: "preview1", args: ["iecf", ...args], preopens: { ".": cwd }, stdout, stderr, returnOnExit: true });
-  let code;
-  try {
-    code = wasi.start(new WebAssembly.Instance(module, wasi.getImportObject()));
-  } finally {
-    closeSync(stdout);
-    closeSync(stderr);
-  }
-  return { code, stdout: readFileSync(files[0], "utf8"), stderr: readFileSync(files[1], "utf8") };
-};
+const inNode = (args, cwd) => spawned(process.execPath, ["--no-warnings", import.meta.filename, "--in-node", wasm, ...args], cwd);
 
 const engines = { "native iecf": (args, cwd) => spawned(native, args, cwd), Node: inNode };
 if (runner) {

@@ -21,8 +21,8 @@ jobs:
     outputs:
       tag: ${{ steps.release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: The Rust of rust-toolchain.toml
@@ -66,7 +66,7 @@ jobs:
           cp "$RUNNER_TEMP/iecf/stamped.wasm" "$RUNNER_TEMP/files/iecf.wasm"
           cp "$RUNNER_TEMP/iecf/iecf-cli.wasm" "$RUNNER_TEMP/files/"
           tools/package-part.sh iecf "${TAG#v}" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/files/*.wasm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: iecf
           path: ${{ runner.temp }}/release/*
@@ -81,7 +81,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.build-and-test.outputs.tag }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: iecf
           path: release
