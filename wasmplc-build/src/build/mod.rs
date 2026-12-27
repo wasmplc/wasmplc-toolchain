@@ -793,7 +793,8 @@ fn checker_identities(compiler: &Compiler) -> Map<String, Value> {
             languages.insert("st".into(), identity("iecf", number, Some(commit)));
         }
     }
-    // MicroPython: `MicroPython v1.29.0-preview.673.g06bcfd5b74 on 2026-08-10; ...`
+    // MicroPython: `MicroPython v1.29.0 on 2026-08-24; ...` at a release, which
+    // names no commit; `v1.30.0-preview.12.g0123456789` between two.
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let mpy_cross = env("WASMPLC_MPY_CROSS").or_else(|| {
         env("WASMPLC_MPY_DIR").map(|dir| format!("{dir}/mpy-cross/build/mpy-cross"))

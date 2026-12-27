@@ -90,7 +90,8 @@ cp "$OUT/obj/gccollect_wasm.o" "$OUT/obj/c_longjmp_tag.o" "$OUT/full/"
 "$WASM_OPT" $FEATURES --emit-exnref "$OUT/mpy-cross-legacy.wasm" -o "$OUT/mpy-cross.wasm"
 
 # The compiler it is: MicroPython's version and commit, as the build's
-# `mpy-cross --version` gives them (v1.29.0-preview.673.g06bcfd5b74).
+# `mpy-cross --version` gives them; at a release that is the version alone
+# (v1.29.0), and the commit is in its generated header.
 tag=$(sed -n 's/^#define MICROPY_GIT_TAG "\(.*\)"$/\1/p' "$OUT/native/genhdr/mpversion.h")
 hash=$(sed -n 's/^#define MICROPY_GIT_HASH "\(.*\)"$/\1/p' "$OUT/native/genhdr/mpversion.h")
 version=$(echo "$tag" | sed -E 's/^v//; s/\.g[0-9a-f]+(-dirty)?$//')

@@ -439,7 +439,7 @@ One-time setup (matiec-pattern externals, none vendored):
 
 ```bash
 git clone https://github.com/micropython/micropython && cd micropython
-git checkout 06bcfd5 && make -C mpy-cross          # the bytecode freezer
+git checkout v1.29.0 && make -C mpy-cross          # the bytecode freezer
 cd <wasmplc> && make -C wasmplc-toolchain/wasmplc-build/mpy MPY_DIR=/path/to/micropython
                                                    # the embed C tree, generated
                                                    # with wasmplc-toolchain/wasmplc-build/mpy's config

@@ -71,7 +71,6 @@ Until that is done its tests fail, and nothing is published.
 
 ## Not decided
 
-- **Renovate is not set up or tried here yet.** Its support for submodules is
+- **Renovate is not set up or tried here yet**, and is the last step of all
+  this: until then a person moves these four pins. Its support for submodules is
   a beta, and wants the release's tag written in `.gitmodules`.
-- **MicroPython is pinned between two releases** (a preview, 673 commits on),
-  so it does not follow the rule until it is at one.

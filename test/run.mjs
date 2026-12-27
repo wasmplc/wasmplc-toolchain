@@ -57,9 +57,9 @@ iecfTest.status === 0 ? ok("iecf: " + iecfTest.stdout.trim()) : fail("iecf: " + 
 // --- MicroPython: the build's mpy-cross, at the same commit, gives the
 // same verdict and the same error on the same line.
 const mpyCross = join(root, "target/checkers/micropython/native/mpy-cross");
-const mpyVersion = execFileSync(mpyCross, ["--version"], { encoding: "utf8" }); // MicroPython v1.29.0-preview.673.g06bcfd5b74 on ...
+const mpyVersion = execFileSync(mpyCross, ["--version"], { encoding: "utf8" }); // MicroPython v1.29.0 on ...
 const tag = /MicroPython v(\S+)/.exec(mpyVersion)[1];
-const server = { compiler: "micropython", version: tag.replace(/\.g[0-9a-f]+(-dirty)?$/, ""), commit: /\.g([0-9a-f]+)/.exec(tag)?.[1] };
+const server = { compiler: "micropython", version: tag.replace(/\.g[0-9a-f]+(-dirty)?$/, ""), commit: /MICROPY_GIT_HASH "([0-9a-f]+)/.exec(readFileSync(join(root, "target/checkers/micropython/native/genhdr/mpversion.h"), "utf8"))?.[1] };
 sameCompiler(identityOf(modules.micropython), server)
   ? ok(`micropython: identity matches the build's mpy-cross ${tag}`)
   : fail(`micropython: identity ${JSON.stringify(identityOf(modules.micropython))} vs ${JSON.stringify(server)}`);

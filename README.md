@@ -68,7 +68,7 @@ Every checker carries the compiler it corresponds to in a
 without running it:
 
 ```json
-{"compiler": "micropython", "version": "1.29.0-preview.673", "commit": "06bcfd5b7"}
+{"compiler": "micropython", "version": "1.29.0", "commit": "0fd6c573e"}
 ```
 
 `identity.js` compares it with another toolchain's identity in the same
