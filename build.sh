@@ -31,14 +31,13 @@
 #
 #   IECF_DIR    the iecf checkout (default ../iecf)
 #   MPY_DIR     the MicroPython checkout (default ../micropython)
-#   LLVM_DIR    the llvm-project checkout (default ../llvm-project)
 #   RUST_DIR    the Rust checkout (default ../rust), for the compiler's sources;
 #               the Rust that compiles them is pins.json's release, installed (rustup)
 #   WAMR_DIR    the wasm-micro-runtime checkout (default ../wasm-micro-runtime)
 #   BINARYEN_DIR  the binaryen checkout (default ../binaryen)
 #   ZIG         the pinned zig (default: wasmplc-server's dist/zig-<version>-host)
-# Each checkout must be at its pinned commit with nothing uncommitted; the
-# llvm-project checkout may carry clang/wasi.patch, which clang/build.sh applies.
+# Each checkout must be at its pinned commit with nothing uncommitted. LLVM's
+# source is fetched at its pin by llvm/build.sh.
 # UNPINNED=1 builds from the checkouts as they are (for development: a
 # dist/ to publish is built at the pins).
 set -e
@@ -48,26 +47,21 @@ cd "$HERE"
 pin() { node -e "console.log(require('./pins.json')$1)"; }
 IECF_DIR=$(cd "${IECF_DIR:-../iecf}" && pwd)
 MPY_DIR=$(cd "${MPY_DIR:-../micropython}" && pwd)
-LLVM_DIR=$(cd "${LLVM_DIR:-../llvm-project}" && pwd)
 RUST_DIR=$(cd "${RUST_DIR:-../rust}" && pwd)
 # zig's version is the module kit's (modkit/src/wasm_cc.rs), not pins.json's.
 ZIG_VERSION=$(node tools/zig-version.mjs)
 ZIG=${ZIG:-$(cd .. && pwd)/wasmplc-server/dist/zig-$ZIG_VERSION-host/ziglang/zig}
-export MPY_DIR LLVM_DIR ZIG WAMR_DIR BINARYEN_DIR UNPINNED
+export MPY_DIR ZIG WAMR_DIR BINARYEN_DIR UNPINNED
 
-at_pin() { # name dir revision [patch]
+at_pin() { # name dir revision
   [ "$UNPINNED" = 1 ] && { echo "$1: $2 as it is (UNPINNED=1)"; return; }
   head=$(git -C "$2" rev-parse HEAD)
   [ "$head" = "$3" ] || { echo "$1: $2 is at $head, pins.json says $3"; exit 1; }
   changed=$(git -C "$2" status --porcelain --untracked-files=no | cut -c4-)
-  if [ -n "$4" ] && git -C "$2" apply -R --check "$4" 2>/dev/null; then # the patch is applied: only it
-    changed=$(echo "$changed" | grep -vxF "$(git -C "$2" apply --numstat "$4" | cut -f3)" || true)
-  fi
   [ -z "$changed" ] || { echo "$1: $2 has uncommitted changes"; exit 1; }
 }
 at_pin iecf "$IECF_DIR" "$(pin .iecf.revision)"
 at_pin micropython "$MPY_DIR" "$(pin .micropython.revision)"
-at_pin llvm "$LLVM_DIR" "$(pin .llvm.revision)" "$HERE/clang/wasi.patch"
 at_pin rust "$RUST_DIR" "$(pin .rust.revision)"
 [ "$("$ZIG" version)" = "$ZIG_VERSION" ] || { echo "zig: $ZIG is $("$ZIG" version), modkit/src/wasm_cc.rs pins $ZIG_VERSION"; exit 1; }
 
@@ -103,7 +97,8 @@ mkdir -p "$T"
 # in modkit/): it was the server's and core's until 2026-12-26, built from
 # their checkouts at commits pins.json named - while the server's package
 # needed this build.
-cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
+CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$(tools/no-paths.sh)" \
+  cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
 cp "target/wasm32-wasip1/release/wasmplc-build.wasm" "$T/"
 (cd "$IECF_DIR" && cargo build --quiet --locked --release --target wasm32-wasip1 -p iecf-cli)
 cp "$IECF_DIR/target/wasm32-wasip1/release/iecf.wasm" "$T/"

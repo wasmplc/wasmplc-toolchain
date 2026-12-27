@@ -8,11 +8,13 @@
 
 ![What each file of dist/ is built from, one row per part](docs/build.svg)
 
-LLVM is compiled three times today. Two of the three are the same sources,
-and the fork differs from them only in its Xtensa backend.
+Every compiler that needs LLVM links from one source, our fork of the release
+inside zig. It is compiled twice: once for all of them, and once with threads,
+which `rustc` needs.
 
 | Part | Script |
 |---|---|
+| LLVM | `llvm/build.sh` |
 | `cc`, `cpp` | `clang/build.sh` |
 | `rustc`, `rust.pack` | `rust/build.sh` |
 | `wamrc` | `wamrc/build.sh` |

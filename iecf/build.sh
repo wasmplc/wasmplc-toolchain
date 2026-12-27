@@ -17,7 +17,8 @@ cd "$(dirname "$0")/.."
 IECF_DIR=$(cd "${IECF_DIR:-../iecf}" && pwd)
 ln -sfn "$IECF_DIR" .iecf # iecf/Cargo.toml
 # In iecf/: the checker is a workspace of its own (iecf/Cargo.toml).
-(cd iecf && cargo build --quiet --locked --target wasm32-unknown-unknown --profile wasm)
+NO_PATHS=$(tools/no-paths.sh "$IECF_DIR=/iecf")
+(cd iecf && CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="$NO_PATHS" cargo build --quiet --locked --target wasm32-unknown-unknown --profile wasm)
 cp "${CARGO_TARGET_DIR:-iecf/target}/wasm32-unknown-unknown/wasm/iecf_checker.wasm" "$OUT/checker.wasm"
 # Its version and commit, as `iecf --version` gives them (0.0.1+b82f0f1a1eb6):
 # the checker computes them from the checkout as the binary does.

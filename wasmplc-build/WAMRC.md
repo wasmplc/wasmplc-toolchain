@@ -180,7 +180,8 @@ in place of size gave 12%, for 10 MB more, and a slower start in a browser.
 
 The wasmplc-toolchain repository builds it (`wamrc/build.sh`): WAMR's
 `wamr-compiler` with `-DWAMR_BUILD_PLATFORM=wasi`, wasi-sdk 29, and the LLVM
-fork built the same way.
+fork built the same way (`llvm/build.sh`), which the browser's `zig cc` and
+C++ checker link from too.
 
 ## A native wamrc: one per engineering-server CPU
 

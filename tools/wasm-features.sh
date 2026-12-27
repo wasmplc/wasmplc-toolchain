@@ -10,6 +10,6 @@ WASM_FEATURES_GENERIC="--enable-bulk-memory --enable-bulk-memory-opt --enable-ca
   --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types
   --enable-sign-ext"
 
-# -mcpu=lime1: clang/build.sh's.
+# -mcpu=lime1: llvm/build.sh's.
 WASM_FEATURES_LIME1="--enable-bulk-memory-opt --enable-call-indirect-overlong --enable-extended-const
   --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-sign-ext"

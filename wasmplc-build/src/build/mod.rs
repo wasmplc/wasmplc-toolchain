@@ -155,6 +155,11 @@ pub fn toolchain_dir() -> PathBuf {
             }
         }
     }
+    // Built to WebAssembly it has no folder it was built in: its files are
+    // where sources.pack puts them (tools/pack.mjs).
+    #[cfg(target_family = "wasm")]
+    return PathBuf::from("/src/wasmplc-toolchain/wasmplc-build");
+    #[cfg(not(target_family = "wasm"))]
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 

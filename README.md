@@ -10,7 +10,7 @@ build of Structured Text and MicroPython programs to WebAssembly.
 | Structured Text (and LD, FBD, SFC through it) | iecf's check (`iecf/`) | iecf, same version and commit | 1.9 MB |
 | MicroPython | MicroPython's own compiler, check only (`micropython/`) | MicroPython, same commit | 165 KB |
 | C | Aro, the C front end inside zig (`aro/`) | zig, same version | 1.6 MB |
-| C++ | clang's front end, at the LLVM release inside zig (`clang/`) | zig, same version | 21 MB (6.4 MB gzipped) |
+| C++ | clang's front end, at the LLVM release inside zig (`clang/`) | zig, same version | 23 MB (6.9 MB gzipped) |
 
 Each checker is a WebAssembly file that checks source and produces nothing
 else. iecf and MicroPython's are the compilers themselves, at a pinned
@@ -47,6 +47,8 @@ on its line.
   without a C library links.
 - **`wasm-tool/`** - the runner of the compilers built to WebAssembly, for
   a server: `zig`, `iecf`, `mpy-cross` and `wasm-opt` there are links to it.
+- **`llvm/`** - LLVM built to WebAssembly, once: what `clang/`, `wamrc/` and
+  `rust/` link from.
 - **`iecf/`, `micropython/`, `aro/`, `clang/`, `wamrc/`, `rust/`** - each
   compiler built to WebAssembly; **`js/`** - what a browser loads them with.
 
@@ -97,7 +99,7 @@ kept in memory:
 | `wasmplc-build` | wasmplc-build, for wasm32-wasip1 | 4.9 MB |
 | `iecf` | iecf's command-line compiler, for wasm32-wasip1 | 3.7 MB |
 | `mpy-cross` | MicroPython's compiler, whole (`micropython/build.sh`) | 330 KB |
-| `zig cc` | `clang/cc.wasm`: clang with the WebAssembly code generator, and lld's wasm linker | 41 MB (14.6 MB gzipped) |
+| `zig cc` | `clang/cc.wasm`: clang with the WebAssembly code generator, and lld's wasm linker | 43 MB (15.3 MB gzipped) |
 | `wamrc` | WAMR's ahead-of-time compiler, `.wasm` to a controller's own machine code (`wamrc/build.sh`, on WasmPLC's fork of LLVM) | 38 MB (13 MB gzipped) |
 | `wasm-opt` | `binaryen.js`, Binaryen's own library for the browser (`js/src/wasm-opt.js` gives it the command's calls) | 13.5 MB (2.6 MB gzipped) |
 
@@ -173,14 +175,10 @@ at another commit or with uncommitted changes:
 
 - `IECF_DIR`: the iecf checkout (default `../iecf`), linked as `.iecf`
 - `MPY_DIR`: the MicroPython checkout (default `../micropython`)
-- `LLVM_DIR`: the llvm-project checkout (default `../llvm-project`, a
-  sparse clone of `llvm/`, `clang/`, `lld/`, `cmake/` and `third-party/`
-  is enough); `clang/build.sh` applies `clang/wasi.patch`, YoWASP's patch for
-  LLVM on WASI, and `build.sh` accepts that one change
-- `SERVER_DIR`, `CORE_DIR`: the wasmplc-server and wasmplc-core checkouts
-  (default `../wasmplc-server`, `../wasmplc-core`): wasmplc-build's source
-  and the C it compiles
 - `ZIG`: the pinned zig (default `../wasmplc-server/dist/zig-<version>-host`)
+
+LLVM is not a checkout to give: `llvm/build.sh` fetches it, WasmPLC's fork
+at its pin, and applies `llvm/wasi.patch`, YoWASP's patch for LLVM on WASI.
 
 `UNPINNED=1` builds from the checkouts as they are, for development.
 
@@ -190,9 +188,10 @@ iecf it is built from.
 
 Needs Rust with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets, make and a C compiler
 (MicroPython's generated headers), CMake and Ninja (LLVM), Node 22, and
-optionally `wasm-opt`. `clang/build.sh` downloads wasi-sdk (pinned) and
-keeps its work in `clang/build`; the first C++ build compiles clang's front
-end and takes a while, later ones relink only.
+optionally `wasm-opt`. `llvm/build.sh` downloads wasi-sdk (pinned) and
+keeps LLVM in `llvm/build`: `cc`, the C++ checker, `wamrc` and `rustc` all
+link from it. The first run compiles it, which takes an hour or more; later
+ones only link.
 
 The tests compare each checker with its native compiler: `iecf --version`
 and iecf's protocol tests; the native mpy-cross at the same commit, error by

@@ -21,8 +21,8 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 SRC=$(cd "${BINARYEN_DIR:-$HERE/../binaryen}" && pwd)
 pin() { node -e "console.log(require('$HERE/pins.json')$1)"; }
-SDK=$HERE/clang/build/sdk/wasi-sdk-$(pin '["wasi-sdk"].version')-x86_64-linux
-[ -x "$SDK/bin/clang++" ] || { echo "wasm-opt: no wasi-sdk at $SDK - clang/build.sh fetches it"; exit 1; }
+SDK=$HERE/llvm/build/sdk/wasi-sdk-$(pin '["wasi-sdk"].version')-x86_64-linux
+[ -x "$SDK/bin/clang++" ] || { echo "wasm-opt: no wasi-sdk at $SDK - llvm/build.sh fetches it"; exit 1; }
 if [ "$UNPINNED" != 1 ]; then
   [ "$(git -C "$SRC" rev-parse HEAD)" = "$(pin .binaryen.revision)" ] && [ -z "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] \
     || { echo "wasm-opt: $SRC is not at the revision pins.json names, unchanged"; exit 1; }
