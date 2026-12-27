@@ -24,6 +24,14 @@ one machine. The toolchain test waits for every tool to have a release here.
    and that set may become the next toolchain release. It fails: the
    toolchain stays with the tool's release before, and no server and no
    browser is given the new one.
+5. **Every release is named `<tool>-v<version>-wasm-build<n>`**, as
+   `iecf-v0.1.0-wasm-build1`. The version is the one the tool's own project
+   gave it. `<n>` is which build of that version it is here: 1 for the first,
+   one more when the same version is built again because something here
+   changed, and 1 again at a new version. The archive in it is named the same
+   without the `v`, `iecf-0.1.0-wasm-build1.tar.gz`, and holds the `.wasm`
+   files, `manifest.json` with their hashes, and the licences; `SHA256SUMS`
+   is beside it. No tool has another form.
 
 | | The tool test | The toolchain test |
 |---|---|---|
