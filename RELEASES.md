@@ -10,7 +10,8 @@ Until they are, `build.sh` builds everything on one machine.
 ## The rule
 
 1. **Only a tool's own release starts a build of its `.wasm`.** Not a push
-   here, not a schedule, not a tag made here by hand.
+   to `main`, not a clock, not a tag made here by hand. (How a release is
+   noticed is below.)
 2. **It is built from exactly that release**, in its own folder, needing no
    other tool of the toolchain. (`cc`, `wamrc` and `rustc` link from the one
    LLVM, which is released once for the three.)
@@ -53,10 +54,24 @@ What follows from it:
 `wasmplc-build`, the module kit, the runner and `js/` are this repository's
 own code, not a tool built from another's release: test 2 is their test.
 
+## How a release is noticed
+
+| Whose release | What tells this repository |
+|---|---|
+| WasmPLC's own: iecf, the forks of WAMR and LLVM | the last step of their release workflow sends a signal, which starts the build |
+| Another project's: MicroPython, zig, Binaryen, Rust | Renovate, run in this repository's own GitHub Actions, opens a pull request that moves the pin to the release, and that starts the build and test 1 |
+
+Another project tells nobody who packages it, so somebody has to look, as
+conda-forge's and Homebrew's bots do. Looking is not building: with no new
+release nothing is built. The bot is a ready-made one, not a script of ours.
+
+A pull request suits those four for a second reason: a new zig or Rust often
+needs work here first (a new zig may bring a new LLVM, which moves the fork).
+Until that is done its tests fail, and nothing is published.
+
 ## Not decided
 
-- **How another project's release is noticed.** iecf and the forks are
-  WasmPLC's: their release workflow can tell this repository. MicroPython,
-  zig, Binaryen and Rust will not.
+- **Renovate is not set up or tried here yet.** Its support for submodules is
+  a beta, and wants the release's tag written in `.gitmodules`.
 - **MicroPython is pinned between two releases** (a preview, 673 commits on),
   so it does not follow the rule until it is at one.
