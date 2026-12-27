@@ -1,0 +1,7 @@
+# The Rust that compiles everything here, and the libraries rustc.wasm links:
+# the release sources/rust is (rust/build.sh checks it).
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt", "rust-src"]
+targets = ["wasm32-unknown-unknown", "wasm32-wasip1", "wasm32-wasip1-threads"]

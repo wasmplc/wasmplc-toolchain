@@ -6,39 +6,35 @@
 #    rustc_llvm links, with threads;
 # 2. the Rust libraries a program links (core, compiler_builtins), built from
 #    the installed Rust's own sources with the features of a program's C;
-# 3. rust/driver, the compiler's binary, built from the Rust checkout's
+# 3. rust/driver, the compiler's binary, built from sources/rust's
 #    compiler crates against the LLVM of 1.
 #
-# 2 and 3 are compiled by the Rust release pins.json names, INSTALLED
-# (rustup; fetched here when it is not): the same commit as the checkout, so
+# 2 and 3 are compiled by the Rust release rust-toolchain.toml names, INSTALLED
+# (rustup; fetched when it is not): the same commit as sources/rust, so
 # the libraries it builds load in this rustc as in it.
 #
 #   rust/build.sh <out>   writes <out>/rustc.wasm and <out>/rust.pack (core
 #                         and compiler_builtins for wasm32-unknown-unknown,
 #                         at lib/rustlib/, where rustc's sysroot "/" has them)
 #
-#   RUST_DIR  the Rust checkout (default ../rust beside this repository),
-#             for the compiler's crates: rust/driver/Cargo.toml names them at
-#             ../rust, so a checkout elsewhere needs a link there
 # Needs rustup. The first run builds the LLVM libraries (20 minutes on 8
 # threads) and the compiler (10); later runs rebuild only what changed.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
-RUST_DIR=$(cd "${RUST_DIR:-$HERE/../../rust}" && pwd)
 TOOLCHAIN=$(cd "$HERE/.." && pwd)
+RUST_DIR=$("$TOOLCHAIN/tools/source.sh" rust)
 . "$TOOLCHAIN/llvm/env.sh"
 T=wasm32-wasip1-threads
 
-# The Rust that compiles: pins.json's release, installed, and the checkout's commit.
+# The Rust that compiles: rust-toolchain.toml's release, at sources/rust's commit.
 command -v rustup >/dev/null || PATH=$HOME/.cargo/bin:$PATH
-RUST_VERSION=$(pin .rust.version)
-rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update \
-  -c rust-src -t wasm32-unknown-unknown -t $T >/dev/null 2>&1 || true
-RUSTC=$(rustup which --toolchain "$RUST_VERSION" rustc) || { echo "rust: no Rust $RUST_VERSION (rustup toolchain install $RUST_VERSION)"; exit 1; }
-[ "$("$RUSTC" -vV | sed -n 's/^commit-hash: //p')" = "$(pin .rust.revision)" ] \
-  || { echo "rust: $RUSTC is not at the commit pins.json names"; exit 1; }
-export RUSTUP_TOOLCHAIN=$RUST_VERSION RUSTC_BOOTSTRAP=1
+cd "$TOOLCHAIN"
+rustup toolchain install --no-self-update >/dev/null 2>&1 || true
+RUSTC=$(rustup which rustc) || { echo "rust: no Rust of rust-toolchain.toml's release (rustup toolchain install)"; exit 1; }
+[ "$("$RUSTC" -vV | sed -n 's/^commit-hash: //p')" = "$(tools/source.sh --pin rust)" ] \
+  || { echo "rust: $RUSTC is not of the commit sources/rust is at: rust-toolchain.toml and sources/rust move together"; exit 1; }
+export RUSTC_BOOTSTRAP=1
 
 # 1. LLVM, with threads, on which rustc runs its code generation.
 "$TOOLCHAIN/llvm/build.sh" threads

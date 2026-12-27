@@ -49,11 +49,11 @@ iecf does not compile yet among it (since iecf's `iecf check` runs the
 generator, 2026-11-19; the module is then about 1.5 MB, 520 KB
 gzipped). The module is built from iecf by the
 [wasmplc-toolchain](https://github.com/wasmplc/wasmplc-toolchain) repository (in iecf's
-`crates/iecf-wasm` before 2026-12-19), from an iecf checkout at the commit
-its `pins.json` names, beside the MicroPython and C checkers:
+`crates/iecf-wasm` before 2026-12-19), from iecf at the commit
+it pins (`sources/iecf`), beside the MicroPython and C checkers:
 
 ```sh
-cd ../wasmplc-toolchain && ./build.sh    # IECF_DIR=../iecf by default
+cd ../wasmplc-toolchain && ./build.sh
 # dist/iecf-<hash>.wasm, named in dist/manifest.json
 iecf/build.sh /tmp/checker                       # or this checker alone, from any commit
 # /tmp/checker/stamped.wasm - what the server's package does

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the checkers and the build in the browser at the commits in
-# pins.json into dist/:
+# Builds the checkers and the build in the browser, from the sources pinned
+# here (sources/, tools/source.sh), into dist/:
 #   dist/<name>-<hash>.wasm   each checker, its identity inside
 #   dist/<name>-<hash>.wasm|.pack  the build in the browser (js/src/build.js):
 #                             wasmplc-build, cc, iecf, mpy-cross (and
@@ -29,46 +29,31 @@
 # 2026-12-27: three scripts, three manifests, and a package that built and
 # tested other files than these.
 #
-#   IECF_DIR    the iecf checkout (default ../iecf)
-#   MPY_DIR     the MicroPython checkout (default ../micropython)
-#   RUST_DIR    the Rust checkout (default ../rust), for the compiler's sources;
-#               the Rust that compiles them is pins.json's release, installed (rustup)
-#   WAMR_DIR    the wasm-micro-runtime checkout (default ../wasm-micro-runtime)
-#   BINARYEN_DIR  the binaryen checkout (default ../binaryen)
 #   ZIG         the pinned zig (default: wasmplc-server's dist/zig-<version>-host)
-# Each checkout must be at its pinned commit with nothing uncommitted. LLVM's
-# source is fetched at its pin by llvm/build.sh.
-# UNPINNED=1 builds from the checkouts as they are (for development: a
-# dist/ to publish is built at the pins).
+# The compilers' sources are the submodules in sources/, fetched when they are
+# not there; each must be at its pinned commit with nothing uncommitted.
+# UNPINNED=1 builds from them as they are (for development: a dist/ to publish
+# is built at the pins).
 set -e
 command -v cargo >/dev/null || PATH=$HOME/.cargo/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
-pin() { node -e "console.log(require('./pins.json')$1)"; }
-IECF_DIR=$(cd "${IECF_DIR:-../iecf}" && pwd)
-MPY_DIR=$(cd "${MPY_DIR:-../micropython}" && pwd)
-RUST_DIR=$(cd "${RUST_DIR:-../rust}" && pwd)
-# zig's version is the module kit's (modkit/src/wasm_cc.rs), not pins.json's.
+export UNPINNED
+# All of them now, so a build does not stop for one after an hour.
+IECF=$(tools/source.sh iecf)
+for name in micropython rust binaryen wasm-micro-runtime; do tools/source.sh "$name" >/dev/null; done
+BINARYEN_VERSION=$(node -p "require('$(tools/npm.sh)/package.json').version")
+# zig's version is the module kit's (modkit/src/wasm_cc.rs).
 ZIG_VERSION=$(node tools/zig-version.mjs)
 ZIG=${ZIG:-$(cd .. && pwd)/wasmplc-server/dist/zig-$ZIG_VERSION-host/ziglang/zig}
-export MPY_DIR ZIG WAMR_DIR BINARYEN_DIR UNPINNED
+export ZIG
 
-at_pin() { # name dir revision
-  [ "$UNPINNED" = 1 ] && { echo "$1: $2 as it is (UNPINNED=1)"; return; }
-  head=$(git -C "$2" rev-parse HEAD)
-  [ "$head" = "$3" ] || { echo "$1: $2 is at $head, pins.json says $3"; exit 1; }
-  changed=$(git -C "$2" status --porcelain --untracked-files=no | cut -c4-)
-  [ -z "$changed" ] || { echo "$1: $2 has uncommitted changes"; exit 1; }
-}
-at_pin iecf "$IECF_DIR" "$(pin .iecf.revision)"
-at_pin micropython "$MPY_DIR" "$(pin .micropython.revision)"
-at_pin rust "$RUST_DIR" "$(pin .rust.revision)"
 [ "$("$ZIG" version)" = "$ZIG_VERSION" ] || { echo "zig: $ZIG is $("$ZIG" version), modkit/src/wasm_cc.rs pins $ZIG_VERSION"; exit 1; }
 
 B=$HERE/target/checkers
 rm -rf "$B" dist && mkdir -p "$B/iecf" dist
 
-IECF_DIR="$IECF_DIR" iecf/build.sh "$B/iecf"
+iecf/build.sh "$B/iecf"
 micropython/build.sh "$B/micropython"
 aro/build.sh "$B/c"
 clang/build.sh "$B/cpp"
@@ -95,13 +80,14 @@ T=$B/build
 mkdir -p "$T"
 # wasmplc-build is this repository's own (wasmplc-build/, with the module kit
 # in modkit/): it was the server's and core's until 2026-12-26, built from
-# their checkouts at commits pins.json named - while the server's package
+# their checkouts at commits pinned here - while the server's package
 # needed this build.
 CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$(tools/no-paths.sh)" \
   cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
 cp "target/wasm32-wasip1/release/wasmplc-build.wasm" "$T/"
-(cd "$IECF_DIR" && cargo build --quiet --locked --release --target wasm32-wasip1 -p iecf-cli)
-cp "$IECF_DIR/target/wasm32-wasip1/release/iecf.wasm" "$T/"
+NO_PATHS=$(tools/no-paths.sh "$IECF=/iecf")
+(cd "$IECF" && CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$NO_PATHS" cargo build --quiet --locked --release --target wasm32-wasip1 -p iecf-cli)
+cp "$IECF/target/wasm32-wasip1/release/iecf.wasm" "$T/"
 cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/cpp/cc.wasm" "$T/"
 node tools/pack.mjs "$T/sysroot.pack" --sysroot "$(dirname "$ZIG")/lib" "$B/cpp/rt" clang/build/gen/headers.inc
 node tools/pack.mjs "$T/sources.pack" --sources "$HERE"
@@ -131,9 +117,9 @@ for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wa
 done
 # rustc and the Rust libraries (rust/build.sh), then rustc compiling a
 # program with exactly the libraries shipped, linked by cc.wasm and run.
-RUST_DIR="$RUST_DIR" rust/build.sh "$B/rust"
+rust/build.sh "$B/rust"
 RUST_PACK="$B/rust/rust.pack" CC_WASM="$B/cpp/cc.wasm" node test/rustc.mjs "$B/rust/rustc.wasm" \
-  "$(rustup run "$(pin .rust.version)" rustc --print sysroot)"
+  "$(rustc --print sysroot)"
 : > "$B/rust-files"
 for f in rustc.wasm rust.pack; do
   sha=$(sha256sum "$B/rust/$f" | cut -d' ' -f1)
@@ -154,11 +140,10 @@ node --input-type=module -e "
   };
   const files = list('$B/build-files');
   const rust = list('$B/rust-files');
-  const pins = JSON.parse(readFileSync('pins.json', 'utf8'));
   m.build = { files, identity: { cc: { compiler: 'zig', version: '$ZIG_VERSION' }, compiler: m.checkers.iecf.identity,
-    micropython: pins.micropython.revision, binaryen: pins.binaryen.version,
+    micropython: '$(tools/source.sh --pin micropython)', binaryen: '$BINARYEN_VERSION',
     wamrc: JSON.parse(readFileSync('$B/wamrc/identity.json', 'utf8')), 'wasmplc-toolchain': '$(git -C "$HERE" rev-parse HEAD)' } };
-  m.rust = { files: rust, identity: { compiler: 'rustc', version: pins.rust.version, commit: pins.rust.revision.slice(0, 12) } };
+  m.rust = { files: rust, identity: { compiler: 'rustc', version: '$(rustc -V | cut -d' ' -f2)', commit: '$(tools/source.sh --pin rust | cut -c1-12)' } };
   writeFileSync('dist/manifest.json', JSON.stringify(m, null, 2) + '\n');
   for (const [n, c] of [...Object.entries(m.checkers), ...Object.entries(files), ...Object.entries(rust)])
     console.log(n.padEnd(14), String(c.size).padStart(9), 'bytes ', c.file, c.identity ? JSON.stringify(c.identity) : '');

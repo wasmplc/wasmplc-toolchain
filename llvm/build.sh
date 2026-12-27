@@ -10,7 +10,8 @@
 #                            starts threads itself, and code compiled without
 #                            them does not link into a shared memory
 #
-# The source is WasmPLC's fork (pins.json): the LLVM release inside the pinned
+# The source is WasmPLC's fork (sources/llvm-project, a pin
+# only: what is compiled of it is fetched here): the LLVM release inside the pinned
 # zig, and Espressif's Xtensa backend with a fix (wasmplc-build/WAMRC.md, "Why
 # a fork of LLVM"). It changes nothing in clang or lld: cc.wasm's output is
 # zig cc's, byte for byte (test/cc.mjs). wasi.patch is YoWASP's patch for LLVM
@@ -30,14 +31,17 @@ mkdir -p "$LLVM"
 
 if [ ! -x "$SDK/bin/clang++" ]; then
   mkdir -p "$TOOLCHAIN/llvm/build/sdk"
-  curl -sSfL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${SDK_VERSION%%.*}/wasi-sdk-$SDK_VERSION-x86_64-linux.tar.gz" | tar xzf - -C "$TOOLCHAIN/llvm/build/sdk"
+  TGZ=$TOOLCHAIN/llvm/build/sdk/wasi-sdk.tar.gz
+  curl -sSfL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${SDK_VERSION%%.*}/wasi-sdk-$SDK_VERSION-x86_64-linux.tar.gz" -o "$TGZ"
+  echo "$SDK_SHA256  $TGZ" | sha256sum -c --quiet
+  tar xzf "$TGZ" -C "$TOOLCHAIN/llvm/build/sdk" && rm "$TGZ"
 fi
 
 if [ ! -f "$LLVM/src/.patched" ]; then
   rm -rf "$LLVM/src"
   git init -q "$LLVM/src"
   git -C "$LLVM/src" sparse-checkout set llvm clang lld cmake third-party libc
-  git -C "$LLVM/src" fetch -q --depth 1 --filter=blob:none "$(pin .llvm.repository)" "$(pin .llvm.revision)"
+  git -C "$LLVM/src" fetch -q --depth 1 --filter=blob:none "$(git config -f "$TOOLCHAIN/.gitmodules" submodule.llvm-project.url)" "$LLVM_REVISION"
   git -C "$LLVM/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
   git -C "$LLVM/src" apply "$TOOLCHAIN/llvm/wasi.patch"
   touch "$LLVM/src/.patched"

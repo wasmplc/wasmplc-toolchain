@@ -1,5 +1,5 @@
 // wasm-opt for the build in the browser: Binaryen itself, as binaryen.js
-// (the npm package, at pins.json's version), given the calls wasmplc-build
+// (the npm package, at package.json's version), given the calls wasmplc-build
 // makes of the wasm-opt command. The same Binaryen with the same passes, so
 // a program comes out byte for byte as the native build's
 // (test/program.mjs).

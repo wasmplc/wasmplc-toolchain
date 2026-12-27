@@ -1,0 +1,27 @@
+[submodule "iecf"]
+	path = sources/iecf
+	url = https://github.com/wasmplc/iecf
+[submodule "micropython"]
+	path = sources/micropython
+	url = https://github.com/micropython/micropython
+[submodule "binaryen"]
+	path = sources/binaryen
+	url = https://github.com/WebAssembly/binaryen
+	shallow = true
+[submodule "rust"]
+	path = sources/rust
+	url = https://github.com/rust-lang/rust
+	shallow = true
+[submodule "wasm-micro-runtime"]
+	path = sources/wasm-micro-runtime
+	url = https://github.com/wasmplc/wasm-micro-runtime
+	shallow = true
+	tag = WAMR-2.4.6-wasmplc.10
+[submodule "llvm-project"]
+	path = sources/llvm-project
+	url = https://github.com/wasmplc/llvm-project
+	update = none
+[submodule "matiec"]
+	path = sources/matiec
+	url = https://github.com/beremiz/matiec
+	update = none

@@ -1,5 +1,5 @@
 //! C's checker: Aro, the C front end shipped inside zig (the zig in
-//! pins.json), preprocessing, parsing and type-checking one file for
+//! modkit), preprocessing, parsing and type-checking one file for
 //! wasm32-freestanding, the target zig compiles freestanding C for. Diagnostics go to
 //! stderr as `file:line:column: error: message`; exit 0 when there is no
 //! error, 1 otherwise, 2 for a wrong call.

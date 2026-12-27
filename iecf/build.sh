@@ -1,23 +1,21 @@
 #!/bin/sh
-# Structured Text: iecf's check, built from an iecf checkout, with its
+# Structured Text: iecf's check, built from sources/iecf, with its
 # identity inside. On its own, for whoever needs this checker and not the
-# rest (wasmplc-server's package ships it beside the iecf it is built from).
+# rest (wasmplc-server's package ships it beside the iecf it is built from,
+# UNPINNED=1 where that is another).
 #
 #   iecf/build.sh <dir>    writes <dir>/checker.wasm, identity.json and
 #                          stamped.wasm, the checker with its identity
 #
-#   IECF_DIR          the iecf checkout (default ../iecf). Its commit is not
-#                     compared with pins.json: ../build.sh does that.
 #   CARGO_TARGET_DIR  where cargo builds (default iecf/target)
 set -e
 command -v cargo >/dev/null || PATH=$HOME/.cargo/bin:$PATH
 mkdir -p "${1:?usage: iecf/build.sh <dir>}"
 OUT=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
-IECF_DIR=$(cd "${IECF_DIR:-../iecf}" && pwd)
-ln -sfn "$IECF_DIR" .iecf # iecf/Cargo.toml
+IECF=$(tools/source.sh iecf)
 # In iecf/: the checker is a workspace of its own (iecf/Cargo.toml).
-NO_PATHS=$(tools/no-paths.sh "$IECF_DIR=/iecf")
+NO_PATHS=$(tools/no-paths.sh "$IECF=/iecf")
 (cd iecf && CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="$NO_PATHS" cargo build --quiet --locked --target wasm32-unknown-unknown --profile wasm)
 cp "${CARGO_TARGET_DIR:-iecf/target}/wasm32-unknown-unknown/wasm/iecf_checker.wasm" "$OUT/checker.wasm"
 # Its version and commit, as `iecf --version` gives them (0.0.1+b82f0f1a1eb6):

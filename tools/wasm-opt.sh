@@ -6,10 +6,9 @@
 #
 #   tools/wasm-opt.sh <out.wasm>
 #
-#   BINARYEN_DIR   the binaryen checkout (default ../binaryen), at pins.json's
-#                  revision, unchanged (UNPINNED=1: as it is)
-#   ZIG            the pinned zig, whose lib/ has the sources of the C++
-#                  exceptions
+#   ZIG   the pinned zig, whose lib/ has the sources of the C++ exceptions
+#
+# Its source is sources/binaryen, of the release package.json names.
 #
 # Binaryen THROWS as it optimizes (Precompute.cpp ends an evaluation so), and
 # wasi-sdk's libraries leave exceptions out: the part of libc++abi and of
@@ -19,14 +18,14 @@ set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 : "${ZIG:?the pinned zig}"
 OUT=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
-SRC=$(cd "${BINARYEN_DIR:-$HERE/../binaryen}" && pwd)
-pin() { node -e "console.log(require('$HERE/pins.json')$1)"; }
-SDK=$HERE/llvm/build/sdk/wasi-sdk-$(pin '["wasi-sdk"].version')-x86_64-linux
+SRC=$("$HERE/tools/source.sh" binaryen)
+TOOLCHAIN=$HERE
+. "$HERE/llvm/env.sh"
 [ -x "$SDK/bin/clang++" ] || { echo "wasm-opt: no wasi-sdk at $SDK - llvm/build.sh fetches it"; exit 1; }
-if [ "$UNPINNED" != 1 ]; then
-  [ "$(git -C "$SRC" rev-parse HEAD)" = "$(pin .binaryen.revision)" ] && [ -z "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] \
-    || { echo "wasm-opt: $SRC is not at the revision pins.json names, unchanged"; exit 1; }
-fi
+# One Binaryen in a page and on a server, or a program differs.
+is=$(sed -n 's/^project(binaryen .*VERSION \([0-9]*\)).*/\1/p' "$SRC/CMakeLists.txt")
+npm=$(node -p "require('$("$HERE/tools/npm.sh")/package.json').version")
+[ "$is" = "${npm%%.*}" ] || { echo "wasm-opt: sources/binaryen is version $is, package.json's is $npm: they move together"; exit 1; }
 # Its folder is the revision's, so a stopped build goes on where it was and
 # another revision starts afresh.
 B=$HERE/target/wasm-opt-$(git -C "$SRC" rev-parse --short=12 HEAD)

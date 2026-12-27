@@ -1,8 +1,7 @@
 // The zig every compiler here is built with, and every program compiled
 // with: the version the module kit pins (modkit/src/wasm_cc.rs,
 // ZIG_VERSION), which wasmplc-build refuses any other than. Read from
-// there, so it is written once: pins.json named it again until 2026-12-26,
-// when the module kit came to this repository.
+// there, so it is written once.
 //
 //   node tools/zig-version.mjs        prints it
 import { readFileSync, realpathSync } from "node:fs";

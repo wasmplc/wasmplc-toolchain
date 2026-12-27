@@ -5,26 +5,22 @@
 #
 #   wamrc/build.sh <out>    writes <out>/wamrc.wasm and <out>/identity.json
 #
-#   WAMR_DIR   the wasm-micro-runtime checkout (default
-#              ../wasm-micro-runtime), at the revision wasmplc-core pins
-#              (its deps.txt: the WAMR every runtime is built from, so
-#              the WAMR this wamrc compiles for); UNPINNED=1
-#              takes it as it is
-#
+# WAMR is sources/wasm-micro-runtime, WasmPLC's fork, pinned HERE for every
+# runtime too: wasmplc-core fetches the WAMR it embeds at this repository's
+# pin, so it is the one this wamrc compiles for.
 # Its LLVM is the one every compiler here links from (llvm/build.sh).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../tools/wasm-features.sh"
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
-WAMR_DIR=$(cd "${WAMR_DIR:-$HERE/../../wasm-micro-runtime}" && pwd)
+WAMR_DIR=$("$HERE/../tools/source.sh" wasm-micro-runtime)
+# The release its commit is, by .gitmodules, which must be so where git knows the tag.
+WAMR_TAG=$(git config -f "$HERE/../.gitmodules" submodule.wasm-micro-runtime.tag)
+TAGGED=$(git -C "$WAMR_DIR" rev-parse -q --verify "refs/tags/$WAMR_TAG^{commit}" || true)
+[ "$UNPINNED" = 1 ] || [ -z "$TAGGED" ] || [ "$TAGGED" = "$(git -C "$WAMR_DIR" rev-parse HEAD)" ] \
+  || { echo "wamrc: sources/wasm-micro-runtime is not at $WAMR_TAG, the tag .gitmodules names"; exit 1; }
 B=$HERE/build
 mkdir -p "$B"
-
-if [ "$UNPINNED" != 1 ]; then
-  [ "$(git -C "$WAMR_DIR" rev-parse HEAD)" = "$(node "$HERE/../tools/wamr-pin.mjs" revision)" ] \
-    && [ -z "$(git -C "$WAMR_DIR" status --porcelain --untracked-files=no)" ] \
-    || { echo "wamrc: $WAMR_DIR is not at the revision wasmplc-core's deps.txt pins ($(node "$HERE/../tools/wamr-pin.mjs" tag)), unchanged"; exit 1; }
-fi
 
 TOOLCHAIN=$(cd "$HERE/.." && pwd)
 "$TOOLCHAIN/llvm/build.sh"
@@ -46,6 +42,6 @@ ninja -C "$B/wamrc" aotclib vmlib CMakeFiles/wamrc.dir/main.c.obj
   $(ls "$LLVM"/wasm/lib/libLLVM*.a | grep -v "/libLLVM\($WAMRC_WITHOUT\)") -lwasi-emulated-mman -ldl \
   -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all -o "$B/wamrc.linked.wasm"
 "$TOOLCHAIN/tools/optimized.sh" wamrc "$B/wamrc.linked.wasm" "$OUT/wamrc.wasm" -O2 $WASM_FEATURES_LIME1
-printf '{"compiler":"wamrc","version":"%s","commit":"%s"}\n' "$(node "$HERE/../tools/wamr-pin.mjs" tag | sed 's/^WAMR-//')" \
+printf '{"compiler":"wamrc","version":"%s","commit":"%s"}\n' "${WAMR_TAG#WAMR-}" \
   "$(git -C "$WAMR_DIR" rev-parse HEAD)" > "$OUT/identity.json"
 ls -l "$OUT/wamrc.wasm"

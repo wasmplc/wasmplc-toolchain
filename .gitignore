@@ -3,7 +3,6 @@
 /micropython/build/
 /aro/build/
 node_modules/
-/.iecf
 /llvm/build/
 /clang/build/
 /wamrc/build/

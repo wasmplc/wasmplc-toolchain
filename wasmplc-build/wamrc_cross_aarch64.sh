@@ -4,16 +4,15 @@
 # LLVM is WasmPLC's fork (wasmplc/llvmorg-22.1.8: LLVM 22.1.8 with Espressif's
 # Xtensa backend) with the same flags as
 # WAMR's build-scripts/build_llvm.py --platform xtensa; wamrc is from the
-# pinned WAMR fork (wasmplc-core/deps.txt).
+# pinned WAMR fork (sources/wasm-micro-runtime).
 #
 #   /src/llvm  - wasmplc/llvm-project checkout
-#   /src/wamr  - wasmplc-core/wasm-micro-runtime (read-only)
+#   /src/wamr  - sources/wasm-micro-runtime (read-only)
 #   /work      - build trees and the result
 #   WAMR_TAG   - the fork's tag that /src/wamr is at, as
 #                `wasmplc-core/fetch-deps.sh --version wamr` prints it:
 #                the result is named after it, wamrc-<tag less "WAMR-">-aarch64.
-#                Passed in because the container sees neither deps.txt
-#                nor git.
+#                Passed in because the container sees no git.
 #
 # How to run it, and why it is built this way: WAMRC.md.
 set -euo pipefail

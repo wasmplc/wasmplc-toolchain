@@ -53,17 +53,13 @@ on its line.
   compiler built to WebAssembly; **`js/`** - what a browser loads them with.
 
 The first three were the engineering server's (`toolchain/`, `wasm-tool/`)
-and wasmplc-core's (`modkit/`) until 2026-12-26: this repository built
-`wasmplc-build` from their checkouts at commits `pins.json` named, while
-the server's package needed this repository's build. The build is from
-this repository alone now, but for one line it reads: WAMR's pin, which is
-wasmplc-core's (`deps.txt` - the WAMR every runtime is built from is the one
-`wamrc` compiles for; `tools/wamr-pin.mjs`). Its tests need more: they run what they build on the Linux
+and wasmplc-core's (`modkit/`) until 2026-12-26. The build is from this
+repository and its submodules alone. Its tests need more: they run what they build on the Linux
 runtime's scan engine (`wasmplc-runtime-linux/build.sh`) and read the
 server's catalog (`wasmplc-server` beside this repository, or
 `WASMPLC_SERVER_DIR`). `cargo test` at the root runs the three crates'
-tests (a workspace; `iecf/` is one of its own, which loads only with the
-iecf checkout linked).
+tests (a workspace; `iecf/` is one of its own, which loads only with
+`sources/iecf` fetched).
 
 ## Identity
 
@@ -139,7 +135,7 @@ wasmplc-build asks. Node 22 runs Wasm 3.0 exceptions only with
 `--experimental-wasm-exnref` (Node 24 without), so the tests that run a
 program pass it. Binaryen is the one tool not
 built here: `tools/binaryen.sh` takes `binaryen.js` from Binaryen's npm
-package, at the version and the SHA-512 in `pins.json`. A page needs it only
+package, at the version and the SHA-512 in `package-lock.json`. A page needs it only
 for a program with Python tasks or a debug build.
 
 Three packs hold the files the tools read (`tools/pack.mjs`):
@@ -170,25 +166,39 @@ WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs target/checkers/build
 `build.sh` also runs `tools/prebuild.mjs`, which builds a Structured Text
 and a MicroPython program in Node and runs them.
 
-`pins.json` holds the commits and versions. `build.sh` refuses a checkout
-at another commit or with uncommitted changes:
+### What is pinned, and where
 
-- `IECF_DIR`: the iecf checkout (default `../iecf`), linked as `.iecf`
-- `MPY_DIR`: the MicroPython checkout (default `../micropython`)
-- `ZIG`: the pinned zig (default `../wasmplc-server/dist/zig-<version>-host`)
+| What | Pinned by |
+|---|---|
+| the compilers' sources: iecf, MicroPython, Binaryen, Rust, WasmPLC's forks of WAMR and LLVM | git submodules, `sources/` |
+| Rust, the compiler of everything here | `rust-toolchain.toml` |
+| Binaryen's npm package (`binaryen.js`, `wasm-opt`) | `package.json`, `package-lock.json` |
+| zig | `modkit/src/wasm_cc.rs`, `ZIG_VERSION`; `ZIG` is its path (default `../wasmplc-server/dist/zig-<version>-host`) |
+| wasi-sdk | `llvm/env.sh`, with its SHA-256 |
 
-LLVM is not a checkout to give: `llvm/build.sh` fetches it, WasmPLC's fork
-at its pin, and applies `llvm/wasi.patch`, YoWASP's patch for LLVM on WASI.
+`build.sh` fetches a submodule that is not there and refuses one at another
+commit or with uncommitted changes (`tools/source.sh`); `UNPINNED=1` builds
+them as they are, for development. To move one: check the new commit out in
+`sources/<name>`, `git add` it, build and test. These move together, and the
+build says so when they did not: `sources/rust` and `rust-toolchain.toml`;
+`sources/binaryen` and `package.json`; `sources/wasm-micro-runtime` and its
+`tag` in `.gitmodules`.
 
-`UNPINNED=1` builds from the checkouts as they are, for development.
+`sources/llvm-project` and `sources/matiec` are pins with nothing checked out
+(`update = none`). `llvm/build.sh` fetches the part of LLVM it compiles, and
+applies `llvm/wasi.patch`, YoWASP's patch for LLVM on WASI. matiec, which is
+GPLv3, is a separate tool that is neither built nor shipped here.
 
-`iecf/build.sh <dir>` builds iecf's checker alone, in seconds, from any
-iecf commit (`IECF_DIR`): what wasmplc-server's package ships beside the
+WAMR is pinned here for the runtimes too: wasmplc-core fetches the WAMR they
+embed at this repository's pin, so a controller runs what `wamrc` compiles
+for.
+
+`iecf/build.sh <dir>` builds iecf's checker alone, in seconds: what wasmplc-server's package ships beside the
 iecf it is built from.
 
-Needs Rust with the `wasm32-unknown-unknown` and `wasm32-wasip1` targets, make and a C compiler
-(MicroPython's generated headers), CMake and Ninja (LLVM), Node 22, and
-optionally `wasm-opt`. `llvm/build.sh` downloads wasi-sdk (pinned) and
+Needs rustup, make and a C compiler
+(MicroPython's generated headers), CMake and Ninja (LLVM), and Node 22
+with npm. `llvm/build.sh` downloads wasi-sdk (pinned) and
 keeps LLVM in `llvm/build`: `cc`, the C++ checker, `wamrc` and `rustc` all
 link from it. The first run compiles it, which takes an hour or more; later
 ones only link.
@@ -203,7 +213,7 @@ the same commit, file by file (`test/aot.mjs`).
 
 rustc for wasm32-wasip1-threads, with LLVM's WebAssembly code generator, and
 the Rust libraries a `no_std` program for wasm32-unknown-unknown links
-(`rust/build.sh`, at the `rust` pin in `pins.json`):
+(`rust/build.sh`, at `sources/rust`'s commit):
 
 | File | What | Size |
 |---|---|---:|
@@ -220,9 +230,9 @@ rustc runs on the threads host in `js/src/wasi.js` (`runWasiThreads`: every
 thread a worker over one shared memory, so a page needs cross-origin
 isolation for SharedArrayBuffer), with its sysroot at `/`: `bin/rustc` a
 symbolic link that `argv[0]` names, `lib/rustlib/` from the pack, and
-`RUSTC_ICE=0`. The compiler's crates come from the Rust checkout,
+`RUSTC_ICE=0`. The compiler's crates come from `sources/rust`,
 unchanged, and are compiled - as the libraries are, from its own `rust-src`
-- by the Rust release `pins.json` names, installed with rustup: the same
+- by the Rust release `rust-toolchain.toml` names, installed with rustup: the same
 commit, so no compiler is built for this machine. `test/rustc.mjs` compiles
 a program with the shipped files to a static library whose object is byte
 for byte that native rustc's, then links it with `cc.wasm` and runs it.

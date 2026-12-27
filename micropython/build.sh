@@ -1,6 +1,6 @@
 #!/bin/sh
 # MicroPython's checker: MicroPython's own compiler (the parser and
-# compiler of mpy-cross, at the commit in pins.json) built to WebAssembly
+# compiler of mpy-cross, sources/micropython) built to WebAssembly
 # as a checker only. It compiles one file exactly as the build's mpy-cross
 # does and writes nothing: exit 0 when it compiles, 1 with MicroPython's
 # error (file, line, message) on stderr.
@@ -14,7 +14,6 @@
 #                                   without exnref),
 #                                   OUT/native/mpy-cross (the build's tool,
 #                                   for the tests)
-#   MPY_DIR  the MicroPython checkout, at the pinned commit (read only)
 #   ZIG      the pinned zig
 #
 # Left out of mpy-cross, as no program built here runs native code: the native-code emitters (x64, x86, ARM, Xtensa, RISC-V, for
@@ -40,7 +39,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WASM_OPT="$HERE/../tools/wasm-opt-pinned.sh"
 FEATURES="$WASM_FEATURES_GENERIC --enable-exception-handling"
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
-: "${MPY_DIR:?the MicroPython checkout}" "${ZIG:?the pinned zig}"
+: "${ZIG:?the pinned zig}"
+MPY_DIR=$("$HERE/../tools/source.sh" micropython)
 
 # The native mpy-cross first, into OUT: its generated headers (qstrs,
 # version, root pointers) do not depend on the CPU, and its objects name

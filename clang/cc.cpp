@@ -1,5 +1,5 @@
 // `zig cc` for the browser: the clang and wasm-ld inside the build's zig
-// (the zig in pins.json), built to WebAssembly, doing what zig does for the
+// (the pinned zig), built to WebAssembly, doing what zig does for the
 // calls wasmplc-build makes. Each call is matched to one of zig's own
 // commands (cc.inc, from `zig cc -###` by gen-cc.mjs), its files and its
 // -isystem/-D/-I options put in that command's slots, then run here: a

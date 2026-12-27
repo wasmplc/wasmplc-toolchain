@@ -197,8 +197,7 @@ The matrix is server CPUs, not controller platforms.
 
 ## WasmPLC's wamrc
 
-Build it from WasmPLC's WAMR fork (`wasmplc-core/deps.txt`, fetched by
-`wasmplc-core/fetch-deps.sh wamr`). Two of its commits are for `wamrc` on
+Build it from WasmPLC's WAMR fork (`sources/wasm-micro-runtime`). Two of its commits are for `wamrc` on
 the ESP32-S3 (`wamr-changes.md`): memory accesses a word at a time instead
 of a byte, and bounds checked against constants. A stock `wamrc` works,
 with more code and slower scans. Name the binary after the fork's tag

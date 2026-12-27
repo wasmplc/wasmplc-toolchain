@@ -1,0 +1,8 @@
+{
+  "name": "wasmplc-toolchain-build",
+  "private": true,
+  "description": "What building the toolchain takes from npm; the package for a browser is js/",
+  "devDependencies": {
+    "binaryen": "131.0.0"
+  }
+}

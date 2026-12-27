@@ -8,7 +8,7 @@
 //
 // The native build takes its tools from its own variables (WASMPLC_ZIG,
 // WASMPLC_IECF_BIN, WASMPLC_MPY_CROSS or _MPY_DIR, WASMPLC_WASM_OPT), each
-// at the version in pins.json, and must be of the same commit as the .wasm.
+// at the pinned version, and must be of the same commit as the .wasm.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

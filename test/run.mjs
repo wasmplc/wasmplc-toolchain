@@ -1,7 +1,7 @@
 // Every checker in dist/ against the compiler its build uses: the same
 // identity, and the same verdict on the same text.
 //   node test/run.mjs            (after ./build.sh)
-//   IECF_BIN   the build's iecf (default ../iecf/target/release/iecf)
+//   IECF_BIN   the build's iecf (default sources/iecf/target/release/iecf)
 //   ZIG        the build's zig (default: as build.sh)
 import { zigVersion as pinnedZig } from "../tools/zig-version.mjs";
 import { readFileSync, existsSync } from "node:fs";
@@ -17,7 +17,7 @@ import { checkCpp } from "../js/src/cpp.js";
 
 const root = new URL("..", import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(join(root, "dist/manifest.json"), "utf8"));
-const pins = JSON.parse(readFileSync(join(root, "pins.json"), "utf8"));
+const micropythonPin = execFileSync(join(root, "tools/source.sh"), ["--pin", "micropython"], { encoding: "utf8" }).trim();
 const modules = {};
 for (const [name, entry] of Object.entries(manifest.checkers)) {
   modules[name] = new WebAssembly.Module(readFileSync(join(root, "dist", entry.file)));
@@ -41,7 +41,7 @@ assert.ok(!sameCompiler(null, { compiler: "m", version: "1" }));
 ok("matching: version always, commit when both have one, short matches full");
 
 // --- Structured Text: the identity is `iecf --version`'s.
-const iecfBin = process.env.IECF_BIN ?? join(root, "../iecf/target/release/iecf");
+const iecfBin = process.env.IECF_BIN ?? join(root, "sources/iecf/target/release/iecf");
 if (existsSync(iecfBin)) {
   const v = execFileSync(iecfBin, ["--version"], { encoding: "utf8" }).trim().split(" ").pop();
   const [version, commit] = v.split("+");
@@ -63,7 +63,7 @@ const server = { compiler: "micropython", version: tag.replace(/\.g[0-9a-f]+(-di
 sameCompiler(identityOf(modules.micropython), server)
   ? ok(`micropython: identity matches the build's mpy-cross ${tag}`)
   : fail(`micropython: identity ${JSON.stringify(identityOf(modules.micropython))} vs ${JSON.stringify(server)}`);
-assert.ok(server.commit && pins.micropython.revision.startsWith(server.commit), "mpy-cross is at the pinned commit");
+assert.ok(server.commit && micropythonPin.startsWith(server.commit), "mpy-cross is at the pinned commit");
 
 const py = {
   "good.py": 'IO = {"start": "%IX0.0"}\n\ndef scan(io):\n    io.motor = io.start and not io.stop\n',

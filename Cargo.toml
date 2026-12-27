@@ -8,8 +8,8 @@
 resolver = "2"
 members = ["wasmplc-build", "modkit", "wasm-tool"]
 # Workspaces of their own: the iecf checker (iecf/, which loads only with
-# the iecf checkout linked as .iecf), that checkout, and rustc's driver.
-exclude = ["iecf", ".iecf", "rust"]
+# sources/iecf fetched), the submodules, and rustc's driver.
+exclude = ["iecf", "sources", "rust"]
 
 # As the server's workspace has it, which builds these crates too: the same
 # wasmplc-build from either.

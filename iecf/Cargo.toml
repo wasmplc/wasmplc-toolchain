@@ -11,10 +11,9 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# The iecf checkout: build.sh links .iecf to it (IECF_DIR, ../iecf by
-# default) after checking it is at the commit in pins.json, so the checker
-# reports the commit it was built from.
-iecf-driver = { path = "../.iecf/crates/iecf-driver" }
+# The submodule, whose commit build.sh checks: the checker reports the commit
+# it was built from.
+iecf-driver = { path = "../sources/iecf/crates/iecf-driver" }
 
 # Exporting a function under a fixed name (`#[unsafe(no_mangle)]`) counts
 # as unsafe to the compiler, so it is denied and allowed on those exports
@@ -26,8 +25,7 @@ unsafe_code = "deny"
 all = { level = "warn", priority = -1 }
 
 # Its own workspace, apart from the repository root's: it loads only with
-# the iecf checkout linked as ../.iecf (build.sh links it), and the root's
-# crates must build without one.
+# sources/iecf fetched, and the root's crates must build without it.
 [workspace]
 
 # Every checker is downloaded by the browser, so built for size.

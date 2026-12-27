@@ -1,5 +1,5 @@
 // C++'s checker: clang's front end, the clang inside the build's zig (the
-// zig in pins.json), parsing and type-checking one file with the options
+// pinned zig), parsing and type-checking one file with the options
 // zig's clang gets for wasm32-wasi C++ (cc1.inc, from `zig c++ -###`), no
 // code generator. Diagnostics go to stderr as
 // `file:line:column: error: message`; exit 0 when there is no error, 1

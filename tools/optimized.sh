@@ -9,7 +9,7 @@ set -e
 TOOLS=$(cd "$(dirname "$0")" && pwd)
 name=$1; in=$2; out=$3; shift 3
 KEPT=$TOOLS/../llvm/build/optimized
-VERSION=$(node -e "console.log(require('$TOOLS/../pins.json').binaryen.version)")
+VERSION=$(node -p "require('$("$TOOLS/npm.sh")/package.json').version")
 FROM=$({ echo "wasm-opt $VERSION $*"; cat "$in"; } | sha256sum | cut -c1-32)
 if [ ! -f "$KEPT/$name-$FROM.wasm" ]; then
   mkdir -p "$KEPT"

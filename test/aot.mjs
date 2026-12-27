@@ -5,7 +5,7 @@
 //     node test/aot.mjs <dir> <program.wasm>...
 //     <dir>: build.sh's target/checkers/build - wasmplc-build and wamrc .wasm
 //
-// Both wasmplc-build must be of one commit, both wamrc of pins.json's.
+// Both wasmplc-build must be of one commit, both wamrc of the pinned WAMR.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

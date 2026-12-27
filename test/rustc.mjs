@@ -4,7 +4,7 @@
 //
 //   [CC_WASM=<cc.wasm>] [WASM_LD=<wasm-ld>] [RUST_PACK=<rust.pack>] node test/rustc.mjs <rustc.wasm> <native sysroot> [target]
 //
-// <native sysroot>: the installed Rust of pins.json's release, which built
+// <native sysroot>: the installed Rust of rust-toolchain.toml's release, which built
 // this rustc (rust/build.sh; `rustc +<version> --print sysroot`). The Rust
 // libraries for the target come from RUST_PACK (tools/pack.mjs: what a
 // browser is given), or without it from that sysroot, and the program's

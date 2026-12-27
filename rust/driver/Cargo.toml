@@ -1,6 +1,6 @@
 # rustc as one WebAssembly program: rustc's own driver (rustc_driver_impl)
 # linked statically, as WebAssembly has no dylibs - rustc's rustc_driver
-# crate is one - and so built here, outside the Rust checkout (rust/build.sh).
+# crate is one - and so built here, outside sources/rust (rust/build.sh).
 [package]
 name = "rustc-wasm"
 version = "0.0.0"
@@ -12,7 +12,7 @@ name = "rustc"
 path = "main.rs"
 
 [dependencies]
-rustc_driver_impl = { path = "../../../rust/compiler/rustc_driver_impl", features = ["llvm"] }
+rustc_driver_impl = { path = "../../sources/rust/compiler/rustc_driver_impl", features = ["llvm"] }
 libc = "0.2"
 
 [workspace]
