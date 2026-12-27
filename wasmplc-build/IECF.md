@@ -55,7 +55,7 @@ it pins (`sources/iecf`), beside the MicroPython and C checkers:
 ```sh
 cd ../wasmplc-toolchain && ./build.sh
 # dist/iecf-<hash>.wasm, named in dist/manifest.json
-iecf/build.sh /tmp/checker                       # or this checker alone, from any commit
+iecf/build.sh /tmp/checker                       # or iecf's part alone, from any commit
 # /tmp/checker/stamped.wasm - what the server's package does
 ```
 

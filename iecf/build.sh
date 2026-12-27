@@ -1,13 +1,15 @@
 #!/bin/sh
-# Structured Text: iecf's check, built from sources/iecf, with its
-# identity inside. On its own, for whoever needs this checker and not the
-# rest (wasmplc-server's package ships it beside the iecf it is built from,
-# UNPINNED=1 where that is another).
+# Structured Text: all that is built from sources/iecf, and nothing of the
+# other tools is needed for it (UNPINNED=1 where iecf is not at its pin).
 #
-#   iecf/build.sh <dir>    writes <dir>/checker.wasm, identity.json and
-#                          stamped.wasm, the checker with its identity
+#   iecf/build.sh <dir>    writes into <dir>:
+#     checker.wasm         iecf's check, for a page that shows errors as a
+#                          program is typed; identity.json, the iecf it is;
+#                          and stamped.wasm, the checker with that inside
+#     iecf-cli.wasm        iecf's command, Structured Text to C, for WASI
 #
-#   CARGO_TARGET_DIR  where cargo builds (default iecf/target)
+#   CARGO_TARGET_DIR  where cargo builds (default iecf/target, and
+#                     sources/iecf/target for the command)
 set -e
 command -v cargo >/dev/null || PATH=$HOME/.cargo/bin:$PATH
 mkdir -p "${1:?usage: iecf/build.sh <dir>}"
@@ -25,3 +27,6 @@ v=$(node -e "
   const n=x.iecf_version(); console.log(new TextDecoder().decode(new Uint8Array(x.memory.buffer,x.iecf_result(),n)))")
 printf '{"compiler":"iecf","version":"%s","commit":"%s"}\n' "${v%%+*}" "${v#*+}" > "$OUT/identity.json"
 node tools/identity.mjs "$OUT/checker.wasm" "$OUT/identity.json" "$OUT/stamped.wasm"
+# The command, from iecf's own workspace and lock.
+(cd "$IECF" && CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$NO_PATHS" cargo build --quiet --locked --release --target wasm32-wasip1 -p iecf-cli)
+cp "${CARGO_TARGET_DIR:-$IECF/target}/wasm32-wasip1/release/iecf.wasm" "$OUT/iecf-cli.wasm"

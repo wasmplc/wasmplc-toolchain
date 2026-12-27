@@ -18,11 +18,11 @@ which `rustc` needs.
 | `cc`, `cpp` | `clang/build.sh` |
 | `rustc`, `rust.pack` | `rust/build.sh` |
 | `wamrc` | `wamrc/build.sh` |
-| `iecf` | `iecf/build.sh` |
+| `iecf`, `iecf-cli` | `iecf/build.sh` |
 | `micropython`, `mpy-cross` | `micropython/build.sh` |
 | `c` | `aro/build.sh` |
 | `wasm-opt`, `binaryen.js` | `tools/wasm-opt.sh`, `tools/binaryen.sh` |
-| `iecf-cli`, `wasmplc-build` | `build.sh` |
+| `wasmplc-build` | `build.sh` |
 | `sysroot`, `sources`, `objects` packs | `tools/pack.mjs`, `tools/prebuild.mjs` |
 
 ## How a program is built with them

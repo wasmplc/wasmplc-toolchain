@@ -193,8 +193,8 @@ WAMR is pinned here for the runtimes too: wasmplc-core fetches the WAMR they
 embed at this repository's pin, so a controller runs what `wamrc` compiles
 for.
 
-`iecf/build.sh <dir>` builds iecf's checker alone, in seconds: what wasmplc-server's package ships beside the
-iecf it is built from.
+`iecf/build.sh <dir>` builds all of iecf's part, the checker and the compiler, and needs nothing of the
+other tools.
 
 Needs rustup, make and a C compiler
 (MicroPython's generated headers), CMake and Ninja (LLVM), and Node 22

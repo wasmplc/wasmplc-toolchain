@@ -40,8 +40,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$HERE"
 export UNPINNED
 # All of them now, so a build does not stop for one after an hour.
-IECF=$(tools/source.sh iecf)
-for name in micropython rust binaryen wasm-micro-runtime; do tools/source.sh "$name" >/dev/null; done
+for name in iecf micropython rust binaryen wasm-micro-runtime; do tools/source.sh "$name" >/dev/null; done
 BINARYEN_VERSION=$(node -p "require('$(tools/npm.sh)/package.json').version")
 # zig's version is the module kit's (modkit/src/wasm_cc.rs).
 ZIG_VERSION=$(node tools/zig-version.mjs)
@@ -73,8 +72,8 @@ for name in iecf micropython c cpp; do
 done
 echo '}}' >> "$B/manifest.json"
 
-# The build in the browser: wasmplc-build and iecf for WASI, from their
-# checkouts; mpy-cross and cc from the checkers' builds; the packs; then the
+# The build in the browser: wasmplc-build for WASI; iecf's command,
+# mpy-cross and cc from their own builds above; the packs; then the
 # builds run here once (tools/prebuild.mjs), which also tests them.
 T=$B/build
 mkdir -p "$T"
@@ -85,9 +84,7 @@ mkdir -p "$T"
 CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$(tools/no-paths.sh)" \
   cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
 cp "target/wasm32-wasip1/release/wasmplc-build.wasm" "$T/"
-NO_PATHS=$(tools/no-paths.sh "$IECF=/iecf")
-(cd "$IECF" && CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$NO_PATHS" cargo build --quiet --locked --release --target wasm32-wasip1 -p iecf-cli)
-cp "$IECF/target/wasm32-wasip1/release/iecf.wasm" "$T/"
+cp "$B/iecf/iecf-cli.wasm" "$T/iecf.wasm"
 cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/cpp/cc.wasm" "$T/"
 node tools/pack.mjs "$T/sysroot.pack" --sysroot "$(dirname "$ZIG")/lib" "$B/cpp/rt" clang/build/gen/headers.inc
 node tools/pack.mjs "$T/sources.pack" --sources "$HERE"
