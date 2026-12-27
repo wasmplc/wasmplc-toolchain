@@ -209,6 +209,9 @@ error and line by line; zig's version, and `zig cc` on the programs Aro
 accepts; `zig c++` on the same C++ programs, error by error; the native `wamrc` at
 the same commit, file by file (`test/aot.mjs`).
 
+How each tool is built, tested and released - one rule for all of them - is
+in [RELEASES.md](RELEASES.md).
+
 ## Rust: `rust/`
 
 rustc for wasm32-wasip1-threads, with LLVM's WebAssembly code generator, and
