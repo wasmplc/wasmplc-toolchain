@@ -181,8 +181,8 @@ build says so when they did not: `sources/rust` and `rust-toolchain.toml`;
 `sources/wasm-micro-runtime` and its `tag` in `.gitmodules`.
 
 `sources/llvm-project` and `sources/matiec` are pins with nothing checked out
-(`update = none`). `llvm/build.sh` fetches the part of LLVM it compiles, and
-applies `llvm/wasi.patch`, YoWASP's patch for LLVM on WASI. matiec, which is
+(`update = none`). `llvm/build.sh` fetches the part of LLVM it compiles.
+WasmPLC's fork of it has YoWASP's patch for LLVM on WASI. matiec, which is
 GPLv3, is a separate tool that is neither built nor shipped here.
 
 WAMR is pinned here for the runtimes too: wasmplc-core fetches the WAMR they

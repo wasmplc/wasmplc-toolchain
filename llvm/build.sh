@@ -2,7 +2,7 @@
 # LLVM built to WebAssembly: one source, which cc, the C++ checker, wamrc
 # and rustc all link from.
 #
-#   llvm/build.sh            llvm/build/<revision>/wasm: clang, lld's
+#   llvm/build.sh [wasm]     llvm/build/<revision>/wasm: clang, lld's
 #                            WebAssembly linker, and LLVM for WebAssembly
 #                            (cc) and the controllers' processors (wamrc)
 #   llvm/build.sh threads    llvm/build/<revision>/threads: the libraries
@@ -13,10 +13,9 @@
 # The source is WasmPLC's fork (sources/llvm-project, a pin
 # only: what is compiled of it is fetched here): the LLVM release inside the pinned
 # zig, and Espressif's Xtensa backend with a fix (wasmplc-build/WAMRC.md, "Why
-# a fork of LLVM"). It changes nothing in clang or lld: cc.wasm's output is
-# zig cc's, byte for byte (test/cc.mjs). wasi.patch is YoWASP's patch for LLVM
-# on WASI (github.com/YoWASP/llvm-project, branch llvmorg-22.1.0+wasm, by
-# Catherine "whitequark"), less the parts for libc++ and the interpreter.
+# a fork of LLVM"), and YoWASP's patch for LLVM on WASI, by Catherine
+# "whitequark". What clang and lld make is not changed: cc.wasm's output is zig
+# cc's, byte for byte (test/cc.mjs).
 #
 # Not compiled with -flto: linking cc.wasm took 14 GB of memory and most of an
 # hour with it, and takes under 1 GB and half a minute without. wasm-opt runs
@@ -31,14 +30,13 @@ mkdir -p "$LLVM"
 
 "$TOOLCHAIN/tools/wasi-sdk.sh" >/dev/null
 
-if [ ! -f "$LLVM/src/.patched" ]; then
+if [ ! -f "$LLVM/src/.fetched" ]; then
   rm -rf "$LLVM/src"
   git init -q "$LLVM/src"
   git -C "$LLVM/src" sparse-checkout set llvm clang lld cmake third-party libc
   git -C "$LLVM/src" fetch -q --depth 1 --filter=blob:none "$(git config -f "$TOOLCHAIN/.gitmodules" submodule.llvm-project.url)" "$LLVM_REVISION"
   git -C "$LLVM/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
-  git -C "$LLVM/src" apply "$TOOLCHAIN/llvm/wasi.patch"
-  touch "$LLVM/src/.patched"
+  touch "$LLVM/src/.fetched"
 fi
 
 COMMON="-G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=MinSizeRel
@@ -79,6 +77,7 @@ WASI="-DLLVM_NATIVE_TOOL_DIR=$LLVM/host/bin -DLLVM_TABLEGEN=$LLVM/host/bin/llvm-
   -DLLVM_ENABLE_PLUGINS=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBPFM=OFF
   -DLLVM_ENABLE_BACKTRACES=OFF -DLLVM_ENABLE_CRASH_OVERRIDES=OFF -DLLVM_ENABLE_UNWIND_TABLES=OFF"
 
+case ${1:-wasm} in wasm | threads) ;; *) echo "llvm/build: wasm or threads, not $1" >&2; exit 1 ;; esac
 if [ "$1" = threads ]; then
   if [ ! -f "$LLVM/threads/build.ninja" ]; then
     toolchain_file wasm32-wasip1-threads "-mcpu=lime1 -matomics -mbulk-memory -pthread" > "$LLVM/threads.cmake"

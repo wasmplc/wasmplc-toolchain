@@ -24,8 +24,7 @@ smaller and as fast; the tests that build and run programs passed. Not tried:
    it, and `aro/` goes. It is the same clang as `cc`, so it no longer differs
    from the build now and then, as Aro does. It costs whoever writes only C a
    first download of 6.9 MB in place of 0.6 MB (compressed).
-3. **`llvm/wasi.patch` becomes a commit of the fork**, and the fork is tagged.
-4. **What still uses zig then**: wasmplc-core's screen drawer (below).
+3. **What still uses zig then**: wasmplc-core's screen drawer (below).
    (MicroPython's tools and `wasm-opt` are built by wasi-sdk since
    2026-12-28.)
 

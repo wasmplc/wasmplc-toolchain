@@ -72,6 +72,7 @@ has it.
 |---|---|
 | `iecf`: the checker and the compiler | iecf |
 | `micropython`: the checker, `mpy-cross`, and the VM's C | MicroPython |
+| `llvm`: LLVM's libraries, which `cc`, `wamrc` and `rustc` link from | WasmPLC's LLVM fork |
 | `cc`: the C and C++ compiler, the one checker for both, the sysroot | WasmPLC's LLVM fork |
 | `wasm-opt`: the command, for a page and a server | Binaryen |
 | `wamrc` | WasmPLC's WAMR fork |
@@ -141,10 +142,42 @@ Before `cc` is first released:
   `cc` drops zig, the version is zig's, 22.1.8.
 - **A person moves it**: puts the changes on the new LLVM, resolves the
   conflicts in git, tries it on an ESP32-S3, and tags it. No script patches
-  LLVM as it is built: `llvm/wasi.patch` becomes a commit of the fork.
+  LLVM as it is built: all that differs from LLVM's release is commits of the
+  fork.
 - **LLVM is built once** and released; `cc`, `wamrc` and `rustc` link from
   that release.
 - **`cc`'s tool test** is against the same fork built for Linux, not zig.
+
+### The two releases of LLVM
+
+```
+ the fork, github.com/wasmplc/llvm-project       this repository
+
+ 1. the source: a tag                            2. the compiled LLVM
+    llvmorg-22.1.8-wasmplc.1     ----------->       llvm-v22.1.8-wasmplc.1-wasm-build1
+                                                               |
+                                               +---------------+--------------+
+                                               v               v              v
+                                       cc + the checker      wamrc          rustc
+```
+
+1. **The source release** is a tag of the fork,
+   `llvmorg-<LLVM's version>-wasmplc.<n>`: `<n>` is 1 at a new LLVM, and one
+   more when something of ours changes. `sources/llvm-project` is pointed at it.
+2. **The compiled release** saves the hours of compiling. It is for the builds
+   here: no server and no page is given it. It has two archives of libraries
+   and headers, which `llvm/unpack.sh` puts where `llvm/build.sh` would:
+   - `llvm-<version>-wasm-build<n>.tar.gz`: clang, lld's WebAssembly linker,
+     and LLVM for WebAssembly and the controllers' processors, for `cc`, the
+     checker and `wamrc`;
+   - `llvm-<version>-wasm-build<n>-threads.tar.gz`: LLVM with threads, for
+     `rustc`, and `llvm-config`, which its build asks for the libraries.
+
+A library cannot be compared with another program's output. LLVM's **tool
+test** links a small program with what was packed, unpacked in another folder,
+and runs it (`test/llvm.mjs`): it compiles C, links it and runs the result, and
+makes machine code for each processor. What is made of LLVM is compared in
+`cc`'s, `wamrc`'s and `rustc`'s own tests.
 
 ## How a release is noticed
 
