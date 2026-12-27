@@ -4,14 +4,15 @@ Every compiler here is somebody's program built to WebAssembly: iecf's,
 MicroPython's, zig's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
-**Status: this is the rule, and the workflows for it are not written yet.**
-Until they are, `build.sh` builds everything on one machine.
+**Status: iecf's part has its workflow (`.github/workflows/iecf.yml`), and
+the other tools do not yet.** Until they do, `build.sh` builds everything on
+one machine. Test 2 waits for every tool to have a release here.
 
 ## The rule
 
-1. **Only a tool's own release starts a build of its `.wasm`.** Not a push
-   to `main`, not a clock, not a tag made here by hand. (How a release is
-   noticed is below.)
+1. **Only a tool's own release starts a build of its `.wasm`.** Not an
+   ordinary push, not a clock, not a tag made here by hand. (How a release
+   is noticed is below.)
 2. **It is built from exactly that release**, in its own folder, needing no
    other tool of the toolchain. (`cc`, `wamrc` and `rustc` link from the one
    LLVM, which is released once for the three.)
@@ -56,21 +57,29 @@ own code, not a tool built from another's release: test 2 is their test.
 
 ## How a release is noticed
 
-| Whose release | What tells this repository |
-|---|---|
-| WasmPLC's own: iecf, the forks of WAMR and LLVM | the last step of their release workflow sends a signal, which starts the build |
-| Another project's: MicroPython, zig, Binaryen, Rust | Renovate, run in this repository's own GitHub Actions, opens a pull request that moves the pin to the release, and that starts the build and test 1 |
+One way for every tool, WasmPLC's own and another project's alike: the tool's
+submodule in `sources/` is pointed at the release, and that change starts the
+tool's workflow. (zig's version, which is no submodule, is
+`modkit/src/wasm_cc.rs`'s.) The tool's own repository knows nothing of this
+one and sends it nothing.
+
+- **For now a person points it.** The change on `main` starts the build and
+  test 1. The pin has then moved before test 2, which cannot run yet.
+- **Later Renovate does**, run in this repository's own GitHub Actions: it
+  looks for releases and opens a pull request that points the submodule at a
+  new one. Tests 1 and 2 run on the pull request, and merging it is the pin
+  moving.
 
 Another project tells nobody who packages it, so somebody has to look, as
 conda-forge's and Homebrew's bots do. Looking is not building: with no new
-release nothing is built. The bot is a ready-made one, not a script of ours.
+release nothing is built.
 
-A pull request suits those four for a second reason: a new zig or Rust often
-needs work here first (a new zig may bring a new LLVM, which moves the fork).
-Until that is done its tests fail, and nothing is published.
+A pull request suits this for a second reason: a new zig or Rust often needs
+work here first (a new zig may bring a new LLVM, which moves the fork). Until
+that is done its tests fail, and nothing is published.
 
 ## Not decided
 
 - **Renovate is not set up or tried here yet**, and is the last step of all
-  this: until then a person moves these four pins. Its support for submodules is
+  this: until then a person moves the pins. Its support for submodules is
   a beta, and wants the release's tag written in `.gitmodules`.
