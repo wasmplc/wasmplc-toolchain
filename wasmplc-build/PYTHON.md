@@ -92,8 +92,7 @@ firmware a project says `"exceptions": "legacy"` in its wasmplc.json (or
 a build is given `--exceptions legacy`), and gets the old form and no
 section. The browser's build follows when it is pinned to this toolchain:
 its clang knows only the compile commands it was generated for
-(wasmplc-toolchain clang/gen-cc.mjs), and its wasm-opt only the
-features it lists (js/src/wasm-opt.js).
+(wasmplc-toolchain clang/gen-cc.mjs).
 
 The code is `src/build/wasm_eh.rs`, named for the mechanism and not for
 Python: any language VM that raises with longjmp (Lua, Berry, mruby,

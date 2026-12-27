@@ -6,23 +6,18 @@
 // their names (the build's keys) are the ones the build looks for.
 //
 //   node tools/prebuild.mjs <dir>   reads <dir>/{wasmplc-build,cc,iecf,
-//                                   mpy-cross,mpy-cross-legacy}.wasm,
-//                                   binaryen.js or, where
-//                                   that is not, wasm-opt.wasm,
+//                                   mpy-cross,mpy-cross-legacy,wasm-opt,
+//                                   wasm-opt-legacy}.wasm,
 //                                   sysroot.pack and sources.pack; writes
 //                                   <dir>/objects.pack
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { build, newFs, addPack } from "../js/src/build.js";
 import { pack } from "./pack.mjs";
 
 const dir = process.argv[2];
 const mod = (name) => new WebAssembly.Module(readFileSync(join(dir, name)));
-const tools = { build: mod("wasmplc-build.wasm"), cc: mod("cc.wasm"), iecf: mod("iecf.wasm"), mpyCross: mod("mpy-cross.wasm"),
-  ...(existsSync(join(dir, "binaryen.js"))
-    ? { binaryen: (await import(pathToFileURL(resolve(dir, "binaryen.js")))).default }
-    : { wasmOpt: mod("wasm-opt.wasm") }) };
+const tools = { build: mod("wasmplc-build.wasm"), cc: mod("cc.wasm"), iecf: mod("iecf.wasm"), mpyCross: mod("mpy-cross.wasm"), wasmOpt: mod("wasm-opt.wasm") };
 const fs = newFs();
 for (const p of ["sysroot.pack", "sources.pack"]) addPack(fs, readFileSync(join(dir, p)));
 
@@ -33,12 +28,10 @@ const say = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"}  ${what}`);
 };
 // A browser without Wasm 3.0's exnref (Safari before 18.4) is given the
-// legacy mpy-cross and builds its simulator's programs in the legacy form
+// legacy mpy-cross and wasm-opt and builds its simulator's programs in the legacy form
 // (the Workbench's build.ts): both are built here too, so that browser's
 // first build is no slower and the pack holds its objects.
-// A tools folder from before the legacy mpy-cross (2026-12-25) has none:
-// then nothing of it is built, and that is said.
-const legacyTools = existsSync(join(dir, "mpy-cross-legacy.wasm")) ? { ...tools, mpyCross: mod("mpy-cross-legacy.wasm") } : null;
+const legacyTools = { ...tools, mpyCross: mod("mpy-cross-legacy.wasm"), wasmOpt: mod("wasm-opt-legacy.wasm") };
 function run(args, files, into = fs, using = tools) {
   for (const [k, v] of Object.entries(files)) into.files.set(`work/${k}`, new TextEncoder().encode(v));
   into.dirs.add("work");
@@ -107,8 +100,7 @@ for (const which of ["first", "second"]) {
 
 // ---- Python in the legacy exception form, with the legacy mpy-cross ----
 const legacyArgs = [...pyArgs, "--exceptions", "legacy"];
-if (!legacyTools) console.log("skip  no mpy-cross-legacy.wasm here: nothing built in the legacy exception form");
-else {
+{
   const { r, s, wasm } = run(legacyArgs, pyFiles, fs, legacyTools);
   say(r.code === 0 && wasm, `a Python program builds in the legacy exception form (${s} s)`);
   if (wasm) {
@@ -142,7 +134,7 @@ console.log(`objects.pack: ${Object.keys(kept).length} objects, ${bytes.length} 
   const { r, s, wasm } = run(pyArgs, pyFiles, fresh);
   const reused = /(\d+) reused/.exec(r.stdout)?.[1] ?? "0";
   say(r.code === 0 && wasm && Number(reused) > 100, `with objects.pack, a first Python build compiles only the program (${s} s, ${reused} objects kept)`);
-  if (legacyTools) {
+  {
     const legacy = run(legacyArgs, pyFiles, fresh, legacyTools);
     const legacyReused = /(\d+) reused/.exec(legacy.r.stdout)?.[1] ?? "0";
     say(legacy.r.code === 0 && legacy.wasm && Number(legacyReused) > 100, `and in the legacy form too (${legacy.s} s, ${legacyReused} objects kept)`);

@@ -4,7 +4,7 @@ Every compiler here is somebody's program built to WebAssembly: iecf's,
 MicroPython's, zig's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
-**Status: iecf's and MicroPython's parts have their workflows
+**Status: iecf's, MicroPython's and wasm-opt's parts have their workflows
 (`.github/workflows/`), and the other tools do not yet.** Until they do, `build.sh` builds everything on
 one machine. The toolchain test waits for every tool to have a release here.
 
@@ -73,7 +73,7 @@ has it.
 | `iecf`: the checker and the compiler | iecf |
 | `micropython`: the checker, `mpy-cross`, and the VM's C | MicroPython |
 | `cc`: the C and C++ compiler, the one checker for both, the sysroot | WasmPLC's LLVM fork |
-| `wasm-opt`: the command and `binaryen.js` | Binaryen |
+| `wasm-opt`: the command, for a page and a server | Binaryen |
 | `wamrc` | WasmPLC's WAMR fork |
 | `rustc`: the compiler and the libraries | Rust |
 
@@ -133,6 +133,12 @@ Before `cc` is first released:
 
 - **The fork picks the LLVM version**, not zig. It moves when Espressif's part
   is there for the new version.
+- **It stays on LLVM 22.1.8 for the first releases** (decided 2026-12-28), and
+  moves to 23 when Espressif does. LLVM is at 23.1.8 and Rust 1.99.1 uses 23,
+  but Espressif's newest is for 22 (`esp-22.1.4_20260825`): 58,000 lines in 70
+  files, not to be ported here and then replaced by theirs. Only `wamrc` needs
+  that part, but a second LLVM for the others is not worth keeping. And until
+  `cc` drops zig, the version is zig's, 22.1.8.
 - **A person moves it**: puts the changes on the new LLVM, resolves the
   conflicts in git, tries it on an ESP32-S3, and tags it. No script patches
   LLVM as it is built: `llvm/wasi.patch` becomes a commit of the fork.

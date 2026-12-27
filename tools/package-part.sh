@@ -4,7 +4,8 @@
 #
 #   tools/package-part.sh <part> <version> <build> <out> <file>...
 #
-# <part> is its submodule's name in sources/, <version> the tool's own, <build>
+# <part> is its submodule's name in sources/, or <part>=<submodule> where the
+# two differ (wasm-opt=binaryen); <version> the tool's own, <build>
 # which build of it this is, from 1. Writes
 # <out>/<part>-<version>-wasm-build<build>.tar.gz and <out>/SHA256SUMS. The same files give the same archive.
 set -e
@@ -15,7 +16,9 @@ out=$(mkdir -p "${4:?a folder}" && cd "$4" && pwd)
 shift 4
 [ $# -gt 0 ] || { echo "package-part: no files" >&2; exit 1; }
 TOOLCHAIN=$(cd "$(dirname "$0")/.." && pwd)
-source=$TOOLCHAIN/sources/$part
+submodule=${part#*=}
+part=${part%%=*}
+source=$TOOLCHAIN/sources/$submodule
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name=$part-$version-wasm-build$build
@@ -44,7 +47,7 @@ node -e '
   };
   writeFileSync(join(folder, "manifest.json"), JSON.stringify({ name, version, build: Number(build), source, commit, "wasmplc-toolchain": toolchain,
     files: Object.fromEntries(files.map((f) => [basename(f), of(f)])) }, null, 2) + "\n");
-' "$work/$name" "$part" "$version" "$build" "$(git -C "$TOOLCHAIN" config -f .gitmodules "submodule.$part.url")" \
+' "$work/$name" "$part" "$version" "$build" "$(git -C "$TOOLCHAIN" config -f .gitmodules "submodule.$submodule.url")" \
   "$(git -C "$source" rev-parse HEAD)" "$(git -C "$TOOLCHAIN" rev-parse HEAD)" "$@"
 chmod -R u=rwX,go=rX "$work/$name"
 tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git -C "$source" log -1 --format=%ct)" -cf - "$name" \

@@ -2,9 +2,9 @@
 // the same bytes, for Structured Text and for MicroPython. Both are given
 // one SOURCE_DATE_EPOCH, the time a program carries.
 //
-//   WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs <dir> <binaryen.js>
-//     <dir>: build.sh's target/checkers/build - wasmplc-build, cc, iecf and
-//     mpy-cross .wasm, sysroot.pack, sources.pack
+//   WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs <dir>
+//     <dir>: build.sh's target/checkers/build - wasmplc-build, cc, iecf,
+//     mpy-cross and wasm-opt .wasm, sysroot.pack, sources.pack
 //
 // The native build takes its tools from its own variables (WASMPLC_ZIG,
 // WASMPLC_IECF_BIN, WASMPLC_MPY_CROSS or _MPY_DIR, WASMPLC_WASM_OPT), each
@@ -12,17 +12,16 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { addPack, build, newFs } from "../js/src/build.js";
 
-const [dir, binaryenPath] = process.argv.slice(2);
+const [dir] = process.argv.slice(2);
 const native = process.env.WASMPLC_BUILD;
-if (!dir || !binaryenPath || !native) throw new Error("WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs <dir> <binaryen.js>");
+if (!dir || !native) throw new Error("WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs <dir>");
 const mod = (name) => new WebAssembly.Module(readFileSync(join(dir, name)));
 const tools = {
   build: mod("wasmplc-build.wasm"), cc: mod("cc.wasm"), iecf: mod("iecf.wasm"), mpyCross: mod("mpy-cross.wasm"),
-  binaryen: (await import(pathToFileURL(resolve(binaryenPath)))).default,
+  wasmOpt: mod("wasm-opt.wasm"),
 };
 const packs = ["sysroot.pack", "sources.pack"].map((p) => readFileSync(join(dir, p)));
 const SOURCE_DATE_EPOCH = "1767225600";

@@ -89,7 +89,7 @@ text{fill:#e8eef4}
 <text x="42" y="446" class="d" text-anchor="start">Tools started by</text>
 <text x="174" y="446" class="b" text-anchor="start">js/src/build.js</text>
 <text x="42" y="470" class="d" text-anchor="start">Step 4 is</text>
-<text x="174" y="470" class="b" text-anchor="start">binaryen.js or wasm-opt.wasm</text>
+<text x="174" y="470" class="b" text-anchor="start">wasm-opt.wasm</text>
 <text x="42" y="494" class="d" text-anchor="start">Files are</text>
 <text x="174" y="494" class="b" text-anchor="start">in memory</text>
 <rect x="508" y="366" width="468" height="150" rx="10" class="f-lane"/>

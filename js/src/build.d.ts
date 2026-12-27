@@ -9,8 +9,6 @@ export interface Tools {
   cc: WebAssembly.Module;
   iecf: WebAssembly.Module;
   mpyCross?: WebAssembly.Module;
-  /** binaryen.js's default export, or the command itself as wasmOpt */
-  binaryen?: unknown;
   wasmOpt?: WebAssembly.Module;
   wamrc?: WebAssembly.Module;
 }

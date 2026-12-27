@@ -61,14 +61,12 @@ export function runWasi(module, args, files, how = {}) {
   };
   const instance = new WebAssembly.Instance(module, imports);
   h.attach(instance.exports.memory);
-  let code = 0;
   try {
     instance.exports._start();
   } catch (e) {
-    if (e instanceof Exit) code = e.code;
-    else return { ...h.result(), code: 1, stderr: h.result().stderr + `\n${e instanceof Error ? e.message : e}` };
+    if (!h.ended()) return { ...h.result(), code: 1, stderr: h.result().stderr + `\n${e instanceof Error ? e.message : e}` };
   }
-  return { ...h.result(), code };
+  return { ...h.result(), code: h.ended()?.code ?? 0 };
 }
 
 /**
@@ -561,12 +559,21 @@ function host(args, files, { dirs = [], links = {}, root = false, fs = newFs(), 
       return ESUCCESS;
     },
     proc_exit(code) {
-      throw new Exit(code);
+      ended = new Exit(code);
+      throw ended;
     },
   };
+  // A program has ended at proc_exit, though it may not know: C++'s clean-up
+  // code catches every exception, JavaScript's too, and goes on. Whatever it
+  // asks for then ends it again, and how it stops at last says nothing.
+  let ended = null;
   const imports = new Proxy(wasi, {
     get: (t, name) => {
-      const f = t[name] ?? (() => ENOSYS);
+      const known = t[name] ?? (() => ENOSYS);
+      const f = (...a) => {
+        if (ended) throw ended;
+        return known(...a);
+      };
       if (!globalThis.process?.env?.WASI_TRACE) return f;
       return (...a) => {
         const r = f(...a);
@@ -580,6 +587,8 @@ function host(args, files, { dirs = [], links = {}, root = false, fs = newFs(), 
     u8,
     str,
     attach: (m) => (memory = m),
+    /** The Exit of a program that called proc_exit. */
+    ended: () => ended,
     result: () => ({ stdout, stderr, out }),
   };
 }

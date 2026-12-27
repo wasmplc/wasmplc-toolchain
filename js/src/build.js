@@ -1,8 +1,7 @@
 // A program built in the browser: wasmplc-build itself, built for WASI, on
 // a file system in memory, running the tools it calls - zig cc, iecf,
-// mpy-cross - as their WebAssembly builds on the same files, and wasm-opt
-// as Binaryen's own library (wasm-opt.js). wasmplc-build asks for each tool
-// through the `wasmplc_host` import.
+// mpy-cross, wasm-opt - as their WebAssembly builds on the same files.
+// wasmplc-build asks for each tool through the `wasmplc_host` import.
 //
 // With SOURCE_DATE_EPOCH in `env` (seconds since 1970) the module carries
 // that time, and is byte for byte the one the native wasmplc-build makes of
@@ -26,7 +25,6 @@
 //   /src/wasmplc-toolchain/wasmplc-build the C the build compiles beside a program
 //   /src/wasmplc-toolchain/modkit      its libm and printf
 import { newFs, runWasi } from "./wasi.js";
-import { wasmOpt } from "./wasm-opt.js";
 
 export { newFs };
 
@@ -35,11 +33,11 @@ const ZIG_VERSION = "0.17.1";
 
 /**
  * @typedef {{ build: WebAssembly.Module, cc: WebAssembly.Module, iecf: WebAssembly.Module,
- *   mpyCross?: WebAssembly.Module, binaryen?: any, wasmOpt?: WebAssembly.Module, wamrc?: WebAssembly.Module }} Tools
+ *   mpyCross?: WebAssembly.Module, wasmOpt?: WebAssembly.Module, wamrc?: WebAssembly.Module }} Tools
  *   wasmplc-build, the browser's zig cc (clang/cc.wasm), iecf's compiler,
- *   and for Python programs mpy-cross and Binaryen (the default export of
- *   the release's binaryen .js file) or wasmOpt, the command itself
- *   (tools/wasm-opt.sh, what a server runs); wamrc for .aot files
+ *   for Python programs mpy-cross, and for them and debug builds wasm-opt
+ *   (each has a -legacy file for a browser without exnref); wamrc for .aot
+ *   files
  */
 
 /**
@@ -108,10 +106,6 @@ export function build(tools, fs, args, { env = {}, log, onOutput } = {}) {
     if (name === "mpy-cross" && tools.mpyCross) return tool(tools.mpyCross, rest);
     if (name === "wamrc" && tools.wamrc) return tool(tools.wamrc, rest);
     if (name === "wasm-opt" && tools.wasmOpt) return tool(tools.wasmOpt, rest);
-    if (name === "wasm-opt") {
-      log?.(`wasm-opt ${rest.join(" ")}`);
-      return wasmOpt(rest, fs, tools.binaryen);
-    }
     return { error: `${program}: no such tool in the browser` };
   };
 

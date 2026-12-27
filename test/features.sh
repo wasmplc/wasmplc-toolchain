@@ -66,4 +66,9 @@ both "$B/micropython/mpy-cross.wasm" $WASM_FEATURES_GENERIC $EH
 if [ -f "$B/c/checker.wasm" ]; then both "$B/c/checker.wasm" $WASM_FEATURES_GENERIC; fi
 if [ -f "$B/cpp/checker.wasm" ]; then both "$B/cpp/checker.wasm" $WASM_FEATURES_LIME1; fi
 if [ -f "$B/cpp/cc.wasm" ]; then both "$B/cpp/cc.wasm" $WASM_FEATURES_LIME1; fi
+if [ -f "$B/wasm-opt/wasm-opt-legacy.wasm" ]; then
+  both "$B/wasm-opt/wasm-opt-legacy.wasm" $WASM_FEATURES_GENERIC $EH
+  legacy "$B/wasm-opt/wasm-opt-legacy.wasm" $WASM_FEATURES_GENERIC $EH
+  both "$B/wasm-opt/wasm-opt.wasm" $WASM_FEATURES_GENERIC $EH
+fi
 exit $failed

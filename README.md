@@ -97,7 +97,7 @@ kept in memory:
 | `mpy-cross` | MicroPython's compiler, whole (`micropython/build.sh`) | 330 KB |
 | `zig cc` | `clang/cc.wasm`: clang with the WebAssembly code generator, and lld's wasm linker | 43 MB (15.3 MB gzipped) |
 | `wamrc` | WAMR's ahead-of-time compiler, `.wasm` to a controller's own machine code (`wamrc/build.sh`, on WasmPLC's fork of LLVM) | 38 MB (13 MB gzipped) |
-| `wasm-opt` | `binaryen.js`, Binaryen's own library for the browser (`js/src/wasm-opt.js` gives it the command's calls) | 13.5 MB (2.6 MB gzipped) |
+| `wasm-opt` | Binaryen's command, whole (`wasm-opt/build.sh`) | 7.6 MB (2.1 MB gzipped) |
 
 `cc.wasm` does not reimplement zig: for each call wasmplc-build makes
 (`clang/gen-cc.mjs`'s profiles, six), it runs the compile or link zig itself
@@ -113,10 +113,10 @@ machine.
 **An engineering server runs the same files** in Wasmtime, from the same
 folder: `dist/` is the one layout, and `wasm-tool/` finds each compiler by
 `manifest.json` as a browser does (`wasmplc-wasm-tool --unpack` lays out
-the `sysroot` pack beside itself, which `zig cc` reads as files). The one
-file only a server runs is `wasm-opt.wasm` (`tools/wasm-opt.sh`), in place of
-`binaryen.js`, which needs a page or Node. Everything here that throws does
-so in Wasm 3.0's form (`exnref`), the only one Wasmtime runs.
+the `sysroot` pack beside itself, which `zig cc` reads as files). Everything
+here that throws does so in Wasm 3.0's form (`exnref`), the only one Wasmtime
+runs; `mpy-cross` and `wasm-opt` have a `-legacy` file too, for a browser
+without it (Safari before 18.4).
 
 **A program is the native build's to the byte**, Structured Text and
 MicroPython (`test/program.mjs`), when both are given the same
@@ -130,13 +130,10 @@ tasks, and optimized by Binaryen's `-Os`. The exceptions are in Wasm 3.0's
 form (`try_table`, `exnref`) by default since 2026-12-22, and in the legacy
 form (`try`, `delegate`) for a project that says `"exceptions": "legacy"`
 or is built with `--exceptions legacy`: `cc.wasm` has a compile profile for
-each, and `wasm-opt.js` enables reference types for the first, as
-wasmplc-build asks. Node 22 runs Wasm 3.0 exceptions only with
+each. Node 22 runs Wasm 3.0 exceptions only with
 `--experimental-wasm-exnref` (Node 24 without), so the tests that run a
-program pass it. Binaryen is the one tool not
-built here: `tools/binaryen.sh` takes `binaryen.js` from Binaryen's npm
-package, at the version and the SHA-512 in `package-lock.json`. A page needs it only
-for a program with Python tasks or a debug build.
+program pass it. A page needs `wasm-opt` only for a program with Python tasks
+or a debug build.
 
 Three packs hold the files the tools read (`tools/pack.mjs`):
 
@@ -159,7 +156,7 @@ with the `manifest.json`.
 node test/run.mjs   # each checker against its native compiler
 ZIG=... node --experimental-wasm-exnref test/cc.mjs target/checkers/cpp/cc.wasm target/checkers/cpp/rt
                     # cc.wasm against zig cc
-WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs target/checkers/build target/checkers/build/binaryen.js
+WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs target/checkers/build
                     # whole programs against the native build's
 ```
 
@@ -172,7 +169,7 @@ and a MicroPython program in Node and runs them.
 |---|---|
 | the compilers' sources: iecf, MicroPython, Binaryen, Rust, WasmPLC's forks of WAMR and LLVM | git submodules, `sources/` |
 | Rust, the compiler of everything here | `rust-toolchain.toml` |
-| Binaryen's npm package (`binaryen.js`, `wasm-opt`) | `package.json`, `package-lock.json` |
+| Binaryen's npm package, whose `wasm-opt` optimizes the files built here | `package.json`, `package-lock.json` |
 | zig | `modkit/src/wasm_cc.rs`, `ZIG_VERSION`; `ZIG` is its path (default `../wasmplc-server/dist/zig-<version>-host`) |
 | wasi-sdk | `llvm/env.sh`, with its SHA-256 |
 
@@ -181,8 +178,7 @@ commit or with uncommitted changes (`tools/source.sh`); `UNPINNED=1` builds
 them as they are, for development. To move one: check the new commit out in
 `sources/<name>`, `git add` it, build and test. These move together, and the
 build says so when they did not: `sources/rust` and `rust-toolchain.toml`;
-`sources/binaryen` and `package.json`; `sources/wasm-micro-runtime` and its
-`tag` in `.gitmodules`.
+`sources/wasm-micro-runtime` and its `tag` in `.gitmodules`.
 
 `sources/llvm-project` and `sources/matiec` are pins with nothing checked out
 (`update = none`). `llvm/build.sh` fetches the part of LLVM it compiles, and
@@ -263,8 +259,7 @@ fs.files.get("work/main.wasm");
 ```
 
 `tools` holds the compiled modules (`WebAssembly.Module`): `build`, `cc`,
-`iecf` and `mpyCross`, and `binaryen`, the default export of the release's
-`binaryen-<hash>.js` (`(await import(url)).default`).
+`iecf`, `mpyCross` and `wasmOpt`.
 
 `loadChecker` goes through the cache and returns null when the checker does
 not match `server`, the identity of the toolchain it should correspond to.

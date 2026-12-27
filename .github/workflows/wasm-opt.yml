@@ -1,0 +1,100 @@
+# wasm-opt's part (RELEASES.md): sources/binaryen pointed at a release of
+# Binaryen is built to WebAssembly, tested alone (the tool test), and
+# published here as the release wasm-opt-v<version>-wasm-build<BUILD>. Nothing
+# else starts it but this file changing. A release that is there already is not
+# published again. On another branch than main it builds and tests, and
+# publishes nothing: a new Binaryen can be tried there first.
+name: wasm-opt
+
+on:
+  push:
+    branches: ["**"]
+    paths: [sources/binaryen, .github/workflows/wasm-opt.yml]
+
+permissions:
+  contents: read
+
+concurrency: wasm-opt-${{ github.ref }}
+
+env:
+  # Which build of this Binaryen it is: one more to publish the same Binaryen
+  # again (wasm-opt/ changed), 1 again at a new Binaryen.
+  BUILD: 1
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The Rust of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Ninja
+        run: command -v ninja || { sudo apt-get update -q && sudo apt-get install -qy ninja-build; }
+
+      - name: sources/binaryen is a release of Binaryen
+        id: release
+        run: |
+          commit="$(tools/source.sh --pin binaryen)"
+          url="$(git config -f .gitmodules submodule.binaryen.url)"
+          version="$(git ls-remote --tags "$url" 'version_*' | sed -n "s|^$commit\trefs/tags/version_\([0-9][0-9a-z.]*\)\(\^{}\)\?$|\1|p" | head -1)"
+          [ -n "$version" ] || { echo "$commit is no release of Binaryen" >&2; exit 1; }
+          mkdir "$RUNNER_TEMP/native"
+          cd "$RUNNER_TEMP/native"
+          file="binaryen-version_$version-x86_64-linux.tar.gz"
+          curl -sSfL --remote-name-all "$url/releases/download/version_$version/$file" "$url/releases/download/version_$version/$file.sha256"
+          sha256sum --check "$file.sha256"
+          tar xzf "$file" --strip-components 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: wasm-opt/build.sh "$RUNNER_TEMP/wasm-opt"
+      - name: The server's runner
+        run: cargo build --locked --release -p wasmplc-wasm-tool
+
+      - name: "Tool test: against Binaryen's own release"
+        run: |
+          node --no-warnings --experimental-wasm-exnref test/wasm-opt.mjs "$RUNNER_TEMP/wasm-opt" \
+            "$RUNNER_TEMP/native/bin/wasm-opt" target/release/wasmplc-wasm-tool
+
+      - name: Pack
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: tools/package-part.sh wasm-opt=binaryen "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/wasm-opt/*.wasm
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wasm-opt
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build-and-test.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: wasm-opt
+          path: release
+      - name: The release, unless it is there
+        run: |
+          (cd release && sha256sum --check SHA256SUMS)
+          release="wasm-opt-v$VERSION-wasm-build$BUILD"
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$release is published already"
+            exit 0
+          fi
+          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "wasm-opt $VERSION for WebAssembly, build $BUILD" \
+            --notes "wasm-opt of [Binaryen $VERSION](https://github.com/WebAssembly/binaryen/releases/tag/version_$VERSION) (wasm-opt.wasm, and wasm-opt-legacy.wasm for a browser without exnref; WASI), built by this repository." \
+            release/*

@@ -4,8 +4,8 @@
 #   dist/<name>-<hash>.wasm   each checker, its identity inside
 #   dist/<name>-<hash>.wasm|.pack  the build in the browser (js/src/build.js):
 #                             wasmplc-build, cc, iecf, mpy-cross (and
-#                             mpy-cross-legacy, for a browser without exnref), binaryen
-#                             (.js: Binaryen's own build, tools/binaryen.sh), and the
+#                             mpy-cross-legacy, for a browser without exnref),
+#                             wasm-opt (and wasm-opt-legacy), and the
 #                             files they read - sysroot (zig's headers and C
 #                             runtime), sources (the C a build compiles
 #                             beside a program), objects (the Python VM and
@@ -15,8 +15,6 @@
 #                             program for wasm32-unknown-unknown links)
 #   dist/<name>-<hash>.wasm   wamrc, a program to a controller's own machine
 #                             code (wamrc/build.sh), with the build's files
-#   dist/<name>-<hash>.wasm   wasm-opt, the command (tools/wasm-opt.sh): what an
-#                             engineering server runs where a page runs binaryen.js
 #   dist/manifest.json        {format: 2,
 #                              checkers: {name: {file, size, sha256, identity}},
 #                              build: {files: {name: {file, size, sha256}}, identity},
@@ -41,7 +39,7 @@ cd "$HERE"
 export UNPINNED
 # All of them now, so a build does not stop for one after an hour.
 for name in iecf micropython rust binaryen wasm-micro-runtime; do tools/source.sh "$name" >/dev/null; done
-BINARYEN_VERSION=$(node -p "require('$(tools/npm.sh)/package.json').version")
+BINARYEN_VERSION=$(sed -n 's/^project(binaryen .*VERSION \([0-9]*\)).*/\1/p' sources/binaryen/CMakeLists.txt)
 # zig's version is the module kit's (modkit/src/wasm_cc.rs).
 ZIG_VERSION=$(node tools/zig-version.mjs)
 ZIG=${ZIG:-$(cd .. && pwd)/wasmplc-server/dist/zig-$ZIG_VERSION-host/ziglang/zig}
@@ -56,6 +54,7 @@ iecf/build.sh "$B/iecf"
 micropython/build.sh "$B/micropython"
 aro/build.sh "$B/c"
 clang/build.sh "$B/cpp"
+wasm-opt/build.sh "$B/wasm-opt"
 # Nothing built asks a browser for more than it was compiled for (test/features.sh).
 test/features.sh "$B"
 
@@ -85,26 +84,17 @@ CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$(tools/no-paths.sh)" \
   cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
 cp "target/wasm32-wasip1/release/wasmplc-build.wasm" "$T/"
 cp "$B/iecf/iecf-cli.wasm" "$T/iecf.wasm"
-cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/cpp/cc.wasm" "$T/"
+cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/cpp/cc.wasm" \
+  "$B/wasm-opt/wasm-opt.wasm" "$B/wasm-opt/wasm-opt-legacy.wasm" "$T/"
 node tools/pack.mjs "$T/sysroot.pack" --sysroot "$(dirname "$ZIG")/lib" "$B/cpp/rt" clang/build/gen/headers.inc
 node tools/pack.mjs "$T/sources.pack" --sources "$HERE"
-tools/binaryen.sh "$T/binaryen.js"
 # Wasm 3.0 exceptions (exnref) in Node 22 are behind a flag; Node 24 has them.
 node --experimental-wasm-exnref tools/prebuild.mjs "$T"
 wamrc/build.sh "$B/wamrc"
 cp "$B/wamrc/wamrc.wasm" "$T/"
-tools/wasm-opt.sh "$T/wasm-opt.wasm"
-# The same builds with wasm-opt.wasm where a page has binaryen.js: what a
-# server runs, and a page given a server's files. The objects kept are the same.
-mkdir -p "$B/as-a-server"
-for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wasm-opt.wasm sysroot.pack sources.pack; do
-  ln -sf "$T/$f" "$B/as-a-server/$f"
-done
-node --experimental-wasm-exnref tools/prebuild.mjs "$B/as-a-server"
-cmp "$T/objects.pack" "$B/as-a-server/objects.pack"
 # In dist/ by content: iecf's as iecf-cli, beside iecf's checker.
 : > "$B/build-files"
-for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wamrc.wasm wasm-opt.wasm binaryen.js sysroot.pack sources.pack objects.pack; do
+for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wamrc.wasm wasm-opt.wasm wasm-opt-legacy.wasm sysroot.pack sources.pack objects.pack; do
   sha=$(sha256sum "$T/$f" | cut -d' ' -f1)
   stem=${f%.*}
   [ "$stem" = iecf ] && stem=iecf-cli

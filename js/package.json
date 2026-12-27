@@ -16,8 +16,7 @@
     "./wasi": "./src/wasi.js",
     "./identity": "./src/identity.js",
     "./cache": "./src/cache.js",
-    "./build": "./src/build.js",
-    "./wasm-opt": "./src/wasm-opt.js"
+    "./build": "./src/build.js"
   },
   "files": [
     "src",

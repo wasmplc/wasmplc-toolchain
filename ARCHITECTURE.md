@@ -19,7 +19,7 @@ Which parts need our fork of LLVM, and so wait for it:
 |---|---|
 | iecf | no: Rust |
 | MicroPython's tools | no: wasi-sdk |
-| `wasm-opt` | no: wasi-sdk |
+| `wasm-opt` | no: wasi-sdk (and the few files that throw C++ exceptions, from our fork's sources) |
 | `cc`, the C++ checker | yes |
 | `wamrc` | yes, with the ESP32-S3's part of it |
 | `rustc` | yes |
@@ -38,7 +38,7 @@ makes is in a user's program, and `cc` is the fork.
 | `iecf`, `iecf-cli` | `iecf/build.sh` |
 | `micropython`, `mpy-cross` | `micropython/build.sh` |
 | `c` | `aro/build.sh` |
-| `wasm-opt`, `binaryen.js` | `tools/wasm-opt.sh`, `tools/binaryen.sh` |
+| `wasm-opt` | `wasm-opt/build.sh` |
 | `wasmplc-build` | `build.sh` |
 | `sysroot`, `sources`, `objects` packs | `tools/pack.mjs`, `tools/prebuild.mjs` |
 
@@ -136,6 +136,38 @@ micropython.wasm   mpy-cross.wasm       micropython-vm.tar
 A native `mpy-cross` is built from the same source, for the test alone. Why the
 VM is in the release: `RELEASES.md`, "The tools".
 
+## How wasm-opt's part is built
+
+```
+  sources/binaryen          wasi-sdk          our LLVM fork's sources
+  (at a release)       (clang + C++ library)  (the C++ exceptions' code,
+        |                       |              which wasi-sdk leaves out)
+        +-----------------------+------------------------+
+                                v
+                       wasm-opt/build.sh
+                                |
+                        compiled, shrunk
+                                |
+                +---------------+----------------+
+                v                                v
+          wasm-opt.wasm                wasm-opt-legacy.wasm
+    the server, and browsers              older browsers
+                |                                |
+                +---------------+----------------+
+                                v
+                the tool test (test/wasm-opt.mjs)
+      the same as Binaryen's own release for Linux, byte for byte,
+                 on Binaryen's own test files
+                                |
+                   fails <------+------> passes
+                     |                     |
+             nothing published     release wasm-opt-v<version>-wasm-build<n>
+```
+
+A page and a server run the same file. Until 2026-12-28 a page had Binaryen's
+JavaScript library instead, `binaryen.js`, and code here that made the
+command's calls of it: a larger file, slower, and a second way to do one thing.
+
 ## What is checked
 
 | Check | Proves |
@@ -143,6 +175,7 @@ VM is in the release: `RELEASES.md`, "The tools".
 | `test/features.sh` | each file uses only the WebAssembly features allowed |
 | `test/iecf.mjs`, `test/iecf-cli.mjs` | iecf's tool test: its checker, and its compiler against iecf's own release |
 | `test/micropython.mjs` | MicroPython's tool test, the VM with it |
+| `test/wasm-opt.mjs` | wasm-opt's tool test |
 | `test/cc.mjs` | `cc.wasm` gives the same bytes as `zig cc` |
 | `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
 | `test/rustc.mjs` | `rustc.wasm` gives the same object as the native rustc |
