@@ -2,12 +2,13 @@
 // runWasiThreads (js/src/wasi.js), a worker per thread, its files in memory,
 // laid out as its sysroot (bin/rustc, lib/rustlib/<target>) at "/".
 //
-//   [CC_WASM=<cc.wasm>] [WASM_LD=<wasm-ld>] [RUST_PACK=<rust.pack>] node test/rustc.mjs <rustc.wasm> <Rust checkout> [target]
+//   [CC_WASM=<cc.wasm>] [WASM_LD=<wasm-ld>] [RUST_PACK=<rust.pack>] node test/rustc.mjs <rustc.wasm> <native sysroot> [target]
 //
-// The Rust libraries for the target come from the checkout's stage-1
-// sysroot (rust/bootstrap.toml), or from RUST_PACK (tools/pack.mjs: what
-// a browser is given), and the program's object must be the same bytes as
-// that stage-1 rustc's. With CC_WASM (clang/cc.wasm), the program
+// <native sysroot>: the installed Rust of pins.json's release, which built
+// this rustc (rust/build.sh; `rustc +<version> --print sysroot`). The Rust
+// libraries for the target come from RUST_PACK (tools/pack.mjs: what a
+// browser is given), or without it from that sysroot, and the program's
+// object must be the same bytes as that native rustc's. With CC_WASM (clang/cc.wasm), the program
 // is linked in WebAssembly too - C glue exporting its function, both through
 // cc's wasm32-freestanding compile and link - and run; with WASM_LD, linked
 // by it and run.
@@ -25,8 +26,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! { loop {} }
 pub extern "C" fn step(a: i32, b: i32) -> i32 { a.wrapping_mul(3).wrapping_add(b) }
 `;
 
-const [rustcPath, rustDir, target = "wasm32-unknown-unknown"] = process.argv.slice(2);
-const libs = join(rustDir, "build/x86_64-unknown-linux-gnu/stage1/lib/rustlib", target);
+const [rustcPath, nativeSysroot, target = "wasm32-unknown-unknown"] = process.argv.slice(2);
+const libs = join(nativeSysroot, "lib/rustlib", target);
 if (!existsSync(libs)) throw new Error(`no Rust libraries for ${target} at ${libs}`);
 const rustc = readFileSync(rustcPath);
 
@@ -49,7 +50,7 @@ function unpack(bytes) {
 }
 const sysroot = process.env.RUST_PACK ? unpack(readFileSync(process.env.RUST_PACK)) : tree(libs, `lib/rustlib/${target}`);
 // for WebAssembly, the features the Rust libraries and a program's C are
-// built with (rust/bootstrap.toml.in, clang/gen-cc.mjs)
+// built with (rust/build.sh, clang/gen-cc.mjs)
 const CPU = target === "wasm32-unknown-unknown"
   ? ["-Ctarget-cpu=mvp", "-Ctarget-feature=+bulk-memory,+sign-ext,+mutable-globals,+nontrapping-fptoint,+multivalue"]
   : [];
@@ -101,10 +102,10 @@ if (lib) {
   // the same output name: it is part of what rustc hashes
   mkdirSync(join(work, "native"));
   const native = join(work, "native/program.a");
-  execFileSync(join(rustDir, "build/x86_64-unknown-linux-gnu/stage1/bin/rustc"), ["--target", target, "--crate-type", "staticlib",
+  execFileSync(join(nativeSysroot, "bin/rustc"), ["--target", target, "--crate-type", "staticlib",
     "-O", "-Ccodegen-units=1", ...CPU, `--remap-path-prefix=${work}=`, "-o", native, join(work, "program.rs")]);
   const [a, b] = [object(mine), object(native)];
-  check("the same object as the stage-1 rustc", a && b && a.equals(b), a ? `${a.length} B` : "");
+  check("the same object as the native rustc", a && b && a.equals(b), a ? `${a.length} B` : "");
 
   if (process.env.CC_WASM) {
     const cc = new WebAssembly.Module(readFileSync(process.env.CC_WASM));

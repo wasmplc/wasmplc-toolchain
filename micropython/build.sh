@@ -45,6 +45,12 @@ OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 # The native mpy-cross first, into OUT: its generated headers (qstrs,
 # version, root pointers) do not depend on the CPU, and its objects name
 # the sources to build.
+# The day in its banner is the commit's, not today's (py/makeversionhdr.py
+# takes SOURCE_DATE_EPOCH): mpy-cross.wasm says "MicroPython <tag> on <day>",
+# and with the day of the build it was another file each day - and so were
+# the objects it compiles (objects.pack), from one commit.
+SOURCE_DATE_EPOCH=$(git -C "$MPY_DIR" log -1 --format=%ct)
+export SOURCE_DATE_EPOCH
 make -s -C "$MPY_DIR/mpy-cross" BUILD="$OUT/native" PROG=mpy-cross -j"$(nproc)" >/dev/null
 
 mkdir -p "$OUT/cfg" "$OUT/obj"

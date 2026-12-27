@@ -24,7 +24,8 @@
 #   IECF_DIR    the iecf checkout (default ../iecf)
 #   MPY_DIR     the MicroPython checkout (default ../micropython)
 #   LLVM_DIR    the llvm-project checkout (default ../llvm-project)
-#   RUST_DIR    the Rust checkout (default ../rust)
+#   RUST_DIR    the Rust checkout (default ../rust), for the compiler's sources;
+#               the Rust that compiles them is pins.json's release, installed (rustup)
 #   WAMR_DIR    the wasm-micro-runtime checkout (default ../wasm-micro-runtime)
 #   BINARYEN_DIR  the binaryen checkout (default ../binaryen)
 #   ZIG         the pinned zig (default: wasmplc-server's dist/zig-<version>-host)
@@ -121,7 +122,8 @@ done
 # rustc and the Rust libraries (rust/build.sh), then rustc compiling a
 # program with exactly the libraries shipped, linked by cc.wasm and run.
 RUST_DIR="$RUST_DIR" rust/build.sh "$B/rust"
-RUST_PACK="$B/rust/rust.pack" CC_WASM="$B/cpp/cc.wasm" node test/rustc.mjs "$B/rust/rustc.wasm" "$RUST_DIR"
+RUST_PACK="$B/rust/rust.pack" CC_WASM="$B/cpp/cc.wasm" node test/rustc.mjs "$B/rust/rustc.wasm" \
+  "$(rustup run "$(pin .rust.version)" rustc --print sysroot)"
 : > "$B/rust-files"
 for f in rustc.wasm rust.pack; do
   sha=$(sha256sum "$B/rust/$f" | cut -d' ' -f1)

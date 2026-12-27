@@ -5,8 +5,9 @@
 //
 //   node tools/wamr-pin.mjs tag|revision      prints it
 //   CORE_DIR   the wasmplc-core checkout (default ../wasmplc-core)
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export function wamrPin() {
   const core = process.env.CORE_DIR || new URL("../../wasmplc-core", import.meta.url).pathname;
@@ -16,4 +17,5 @@ export function wamrPin() {
   return { tag, revision };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) console.log(wamrPin()[process.argv[2] ?? "tag"]);
+// Run as a command (by any path to this file, a link too), not imported.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) console.log(wamrPin()[process.argv[2] ?? "tag"]);

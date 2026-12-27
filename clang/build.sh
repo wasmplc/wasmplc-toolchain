@@ -105,20 +105,39 @@ LIBS="clangFrontend clangDriver clangParse clangSema clangSerialization clangAST
   LLVMFrontendOpenACC clangASTMatchers"
 ninja -C "$B/wasm" $LIBS
 
+# A link here is whole-program (-flto) over all of LLVM: three quarters of
+# an hour and 14 GB of memory for cc.wasm. So a linked file is kept in
+# build/out with the hash of what it was linked from - the command, the
+# sources, the libraries, the generated files, the wasm-opt after it - and
+# linked again only when that hash is another.
+mkdir -p "$B/out"
+linked() { # name command file... : true when build/out has it, linked from exactly these
+  name=$1; command=$2; shift 2
+  # (the command without the folders this checkout and LLVM's are in: the
+  # same files elsewhere are the same link)
+  NOW=$({ echo "$command" | sed "s|$HERE|clang|g; s|$LLVM_DIR|llvm-project|g"; echo "wasm-opt $(pin .binaryen.version) -Oz $WASM_FEATURES_LIME1"; cat "$@"; } | sha256sum | cut -d' ' -f1)
+  [ -f "$B/out/$name.wasm" ] && [ "$(cat "$B/out/$name.from" 2>/dev/null)" = "$NOW" ]
+}
+keep() { echo "$NOW" > "$B/out/$1.from"; }
+
 # The options and headers zig's clang uses, then the checker.
 node "$HERE/gen.mjs" "$ZIG" "$B/gen"
 archives=$(for l in $LIBS; do echo "$B/wasm/lib/lib$l.a"; done)
-PATH=$NO_WASM_OPT_PATH "$SDK/bin/clang++" --target=wasm32-wasip1 --sysroot "$SDK/share/wasi-sysroot" -mcpu=lime1 -Os -flto \
-  -std=c++17 -fno-exceptions -fno-rtti -Wno-c23-extensions \
-  -I"$LLVM_DIR/llvm/include" -I"$LLVM_DIR/clang/include" -I"$B/wasm/include" -I"$B/wasm/tools/clang/include" \
-  -I"$B/gen" --embed-dir="$B/gen" \
-  "$HERE/check.cpp" $archives -lwasi-emulated-mman \
-  -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all \
-  -o "$OUT/checker.wasm"
+CHECK_LINK="--target=wasm32-wasip1 --sysroot $SDK/share/wasi-sysroot -mcpu=lime1 -Os -flto
+  -std=c++17 -fno-exceptions -fno-rtti -Wno-c23-extensions
+  -I$LLVM_DIR/llvm/include -I$LLVM_DIR/clang/include -I$B/wasm/include -I$B/wasm/tools/clang/include
+  -I$B/gen --embed-dir=$B/gen
+  $HERE/check.cpp $(echo $archives) -lwasi-emulated-mman
+  -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all"
 # lime1's features and no more: --all-features let Binaryen give cc typed
 # function references, which Safari before 18.0 cannot parse
 # (tools/wasm-opt-pinned.sh).
-"$WASM_OPT" -Oz $WASM_FEATURES_LIME1 "$OUT/checker.wasm" -o "$OUT/checker.wasm"
+if ! linked checker "$CHECK_LINK" "$HERE/check.cpp" $archives $(find "$B/gen" -type f | sort); then
+  PATH=$NO_WASM_OPT_PATH "$SDK/bin/clang++" $CHECK_LINK -o "$B/out/checker.wasm"
+  "$WASM_OPT" -Oz $WASM_FEATURES_LIME1 "$B/out/checker.wasm" -o "$B/out/checker.wasm"
+  keep checker
+fi
+cp "$B/out/checker.wasm" "$OUT/checker.wasm"
 printf '{"compiler":"zig","version":"%s"}\n' "$("$ZIG" version)" > "$OUT/identity.json"
 
 # zig cc: the code generator and the linker besides, and zig's commands.
@@ -128,11 +147,15 @@ rm -rf "$OUT/rt"
 node "$HERE/gen-cc.mjs" "$ZIG" "$B/gen-cc"
 cp -r "$B/gen-cc/rt" "$OUT/rt"
 # Every library built: the linker takes from each only what is used.
-PATH=$NO_WASM_OPT_PATH "$SDK/bin/clang++" --target=wasm32-wasip1 --sysroot "$SDK/share/wasi-sysroot" -mcpu=lime1 -Os -flto \
-  -std=c++17 -fno-exceptions -fno-rtti \
-  -I"$LLVM_DIR/llvm/include" -I"$LLVM_DIR/clang/include" -I"$LLVM_DIR/lld/include" \
-  -I"$B/wasm/include" -I"$B/wasm/tools/clang/include" -I"$B/gen-cc" \
-  "$HERE/cc.cpp" "$B"/wasm/lib/lib*.a -lwasi-emulated-mman -ldl \
-  -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all \
-  -o "$OUT/cc.wasm"
-"$WASM_OPT" -Oz $WASM_FEATURES_LIME1 "$OUT/cc.wasm" -o "$OUT/cc.wasm"
+CC_LINK="--target=wasm32-wasip1 --sysroot $SDK/share/wasi-sysroot -mcpu=lime1 -Os -flto
+  -std=c++17 -fno-exceptions -fno-rtti
+  -I$LLVM_DIR/llvm/include -I$LLVM_DIR/clang/include -I$LLVM_DIR/lld/include
+  -I$B/wasm/include -I$B/wasm/tools/clang/include -I$B/gen-cc
+  $HERE/cc.cpp $(echo "$B"/wasm/lib/lib*.a) -lwasi-emulated-mman -ldl
+  -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all"
+if ! linked cc "$CC_LINK" "$HERE/cc.cpp" "$B"/wasm/lib/lib*.a $(find "$B/gen-cc" -type f | sort); then
+  PATH=$NO_WASM_OPT_PATH "$SDK/bin/clang++" $CC_LINK -o "$B/out/cc.wasm"
+  "$WASM_OPT" -Oz $WASM_FEATURES_LIME1 "$B/out/cc.wasm" -o "$B/out/cc.wasm"
+  keep cc
+fi
+cp "$B/out/cc.wasm" "$OUT/cc.wasm"

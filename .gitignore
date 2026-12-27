@@ -7,5 +7,5 @@ node_modules/
 /clang/build/
 /wamrc/build/
 /rust/driver/target/
-/rust/bootstrap.toml
+/rust/libs/target/
 /iecf/target/

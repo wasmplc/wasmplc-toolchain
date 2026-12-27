@@ -4,25 +4,29 @@
 #
 # 1. LLVM for wasm32-wasip1-threads (clang/build/wasm-threads): the
 #    libraries rustc_llvm links, with threads, from the llvm-project checkout;
-# 2. LLVM for this machine with x86-64 and WebAssembly (clang/build/host-x86),
-#    from the same checkout: the stage-1 rustc's, which runs build scripts
-#    and macros here and builds the libraries for WebAssembly;
-# 3. the Rust checkout, unchanged: ./x with rust/bootstrap.toml (made from
-#    bootstrap.toml.in) builds the stage-1 rustc and its libraries for
-#    wasm32-unknown-unknown (a program's) and wasm32-wasip1-threads (rustc's);
-# 4. rust/driver, the compiler's binary, built by that stage-1 rustc against
-#    the LLVM of 1. The version is the stage-1 rustc's, so the libraries it
-#    built load in this rustc as in it.
+# 2. the Rust libraries a program links (core, compiler_builtins), built from
+#    the installed Rust's own sources with the features of a program's C;
+# 3. rust/driver, the compiler's binary, built from the Rust checkout's
+#    compiler crates against the LLVM of 1.
+#
+# 2 and 3 are compiled by the Rust release pins.json names, INSTALLED
+# (rustup; fetched here when it is not): the same commit as the checkout, so
+# the libraries it builds load in this rustc as in it. Until 2026-12-26 that
+# compiler was built here from the checkout (./x, stage 1) against a second,
+# native LLVM built for it - hours and 15 GB for a compiler rustup has; and
+# step 1 built all of LLVM and clang, its list of libraries empty (see there).
 #
 #   rust/build.sh <out>   writes <out>/rustc.wasm and <out>/rust.pack (core
 #                         and compiler_builtins for wasm32-unknown-unknown,
 #                         at lib/rustlib/, where rustc's sysroot "/" has them)
 #
-#   RUST_DIR  the Rust checkout (default ../rust beside this repository)
+#   RUST_DIR  the Rust checkout (default ../rust beside this repository),
+#             for the compiler's crates: rust/driver/Cargo.toml names them at
+#             ../rust, so a checkout elsewhere needs a link there
 #   LLVM_DIR  the llvm-project checkout (default ../llvm-project)
-# Needs clang/build.sh run first (wasi-sdk and the table generators). The
-# first run builds LLVM twice and the stage-1 rustc, for hours; later runs
-# rebuild only what changed.
+# Needs clang/build.sh run first (wasi-sdk and the table generators), and
+# rustup. The first run builds the LLVM libraries (20 minutes on 8 threads)
+# and the compiler (10); later runs rebuild only what changed.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -30,11 +34,21 @@ RUST_DIR=$(cd "${RUST_DIR:-$HERE/../../rust}" && pwd)
 LLVM_DIR=$(cd "${LLVM_DIR:-$HERE/../../llvm-project}" && pwd)
 export LLVM_DIR
 B=$(cd "$HERE/../clang/build" && pwd)
-STAGE1=$RUST_DIR/build/x86_64-unknown-linux-gnu/stage1
 SDK=$(ls -d "$B"/sdk/wasi-sdk-*)
 SYSROOT=$SDK/share/wasi-sysroot
 T=wasm32-wasip1-threads
 [ -x "$B/host/bin/llvm-tblgen" ] || { echo "clang/build/host: run clang/build.sh first"; exit 1; }
+
+# The Rust that compiles: pins.json's release, installed, and the checkout's commit.
+command -v rustup >/dev/null || PATH=$HOME/.cargo/bin:$PATH
+pin() { node -e "console.log(require('$HERE/../pins.json')$1)"; }
+RUST_VERSION=$(pin .rust.version)
+rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update \
+  -c rust-src -t wasm32-unknown-unknown -t $T >/dev/null 2>&1 || true
+RUSTC=$(rustup which --toolchain "$RUST_VERSION" rustc) || { echo "rust: no Rust $RUST_VERSION (rustup toolchain install $RUST_VERSION)"; exit 1; }
+[ "$("$RUSTC" -vV | sed -n 's/^commit-hash: //p')" = "$(pin .rust.revision)" ] \
+  || { echo "rust: $RUSTC is not at the commit pins.json names"; exit 1; }
+export RUSTUP_TOOLCHAIN=$RUST_VERSION RUSTC_BOOTSTRAP=1
 LEAN="-DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_DOCS=OFF
   -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_APPEND_VC_REV=OFF
   -DLLVM_ENABLE_ASSERTIONS=OFF"
@@ -71,25 +85,30 @@ if [ ! -f "$B/wasm-threads/build.ninja" ]; then
     -DLLVM_ENABLE_BACKTRACES=OFF -DLLVM_ENABLE_CRASH_OVERRIDES=OFF -DLLVM_ENABLE_UNWIND_TABLES=OFF >/dev/null
 fi
 # Only the libraries rustc_llvm links (its build.rs: REQUIRED_COMPONENTS and
-# webassembly): not all of LLVM builds for WASI.
-ninja -C "$B/wasm-threads" $("$HERE/llvm-config-threads.sh" --libnames webassembly ipo bitreader bitwriter \
-  linker asmparser lto coverage instrumentation | sed 's/lib\([^ ]*\)\.a/\1/g')
+# webassembly): not all of LLVM builds for WASI. llvm-config (this machine's,
+# clang/build/host) names a library only once it is there, and says which
+# are not: those are built, until none is missing. (Asked for the names
+# first, it printed none, and ninja with no target built everything.)
+ninja -C "$B/host" llvm-config
+Q="--libnames webassembly ipo bitreader bitwriter linker asmparser lto coverage instrumentation"
+for pass in 1 2 3; do
+  missing=$("$HERE/llvm-config-threads.sh" $Q 2>&1 >/dev/null | sed -n 's|.*missing: .*/lib\([A-Za-z0-9]*\)\.a|\1|p')
+  [ -z "$missing" ] && break
+  ninja -C "$B/wasm-threads" $missing
+done
+"$HERE/llvm-config-threads.sh" $Q >/dev/null
 
-# 2. LLVM for this machine, with x86-64 and WebAssembly.
-if [ ! -f "$B/host-x86/build.ninja" ]; then
-  cmake -S "$LLVM_DIR/llvm" -B "$B/host-x86" -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release \
-    "-DLLVM_TARGETS_TO_BUILD=X86;WebAssembly" $LEAN >/dev/null
-fi
-ninja -C "$B/host-x86" llvm-libraries llvm-config
+# 2. The libraries a no_std program links, from the installed Rust's sources
+#    (rust-src): the WebAssembly features of the C a program is built from
+#    (clang/gen-cc.mjs's FEATURES), not LLVM's generic CPU, which adds
+#    reference-types - so not the ones rustup has ready.
+LIBS=$HERE/libs
+(cd "$LIBS" && RUSTFLAGS="-Ctarget-cpu=mvp -Ctarget-feature=+bulk-memory,+sign-ext,+mutable-globals,+nontrapping-fptoint,+multivalue" \
+  cargo build --quiet --release --target wasm32-unknown-unknown -Zbuild-std=core,compiler_builtins)
 
-# 3. The stage-1 rustc and the libraries, from the checkout as it is.
-sed "s|@REPO@|$(cd "$HERE/.." && pwd)|g" "$HERE/bootstrap.toml.in" > "$HERE/bootstrap.toml"
-(cd "$RUST_DIR" && ./x build --config "$HERE/bootstrap.toml" --stage 1 library \
-  --target wasm32-unknown-unknown,wasm32-wasip1-threads)
-
-# 4. The driver. What Rust's bootstrap gives the compiler's crates: its
-#    version, as the stage-1 rustc reports it.
-v=$("$STAGE1/bin/rustc" -vV)
+# 3. The driver. What Rust's bootstrap gives the compiler's crates: its
+#    version, as the installed rustc reports it.
+v=$("$RUSTC" -vV)
 field() { echo "$v" | sed -n "s/^$1: //p"; }
 export CFG_RELEASE="$(field release)"
 export CFG_RELEASE_CHANNEL=stable
@@ -100,9 +119,7 @@ export CFG_COMPILER_HOST_TRIPLE=$T
 export CFG_LIBDIR_RELATIVE=lib
 export CFG_DEFAULT_CODEGEN_BACKEND=llvm
 export RUSTC_INSTALL_BINDIR=bin
-export RUSTC_BOOTSTRAP=1
 
-export RUSTC="$STAGE1/bin/rustc"
 export LLVM_CONFIG="$HERE/llvm-config-threads.sh"
 # as bootstrap tells rustc_llvm's build script: the library path it saw,
 # a clang, and libc++ (wasi-sdk's C++ library) to link
@@ -115,11 +132,12 @@ export CC_wasm32_wasip1_threads="$SDK/bin/clang"
 export AR_wasm32_wasip1_threads="$SDK/bin/ar"
 export CXXFLAGS_wasm32_wasip1_threads="--sysroot=$SYSROOT -mcpu=lime1 -matomics -mbulk-memory -pthread -D_WASI_EMULATED_MMAN -fno-exceptions"
 export CFLAGS_wasm32_wasip1_threads="--sysroot=$SYSROOT -mcpu=lime1 -matomics -mbulk-memory -pthread -D_WASI_EMULATED_MMAN"
-# Linked by wasi-sdk's clang, with its libc++.
+# Linked by wasi-sdk's clang, with its libc++. --no-wasm-opt: clang would run a wasm-opt it
+# finds on PATH over rustc.wasm, a different file on each machine.
 export CARGO_TARGET_WASM32_WASIP1_THREADS_LINKER="$SDK/bin/clang"
 export CARGO_TARGET_WASM32_WASIP1_THREADS_RUSTFLAGS="-Zunstable-options -Clinker-flavor=wasm-lld-cc -Clink-self-contained=no \
   -Clink-arg=--target=$T -Clink-arg=--sysroot=$SYSROOT -Clink-arg=-pthread -Clink-arg=-mcpu=lime1 \
-  -Clink-arg=-lc++ -Clink-arg=-lc++abi -Clink-arg=-lwasi-emulated-mman -Clink-arg=-ldl \
+  -Clink-arg=--no-wasm-opt -Clink-arg=-lc++ -Clink-arg=-lc++abi -Clink-arg=-lwasi-emulated-mman -Clink-arg=-ldl \
   -Clink-arg=-Wl,--max-memory=4294967296 -Clink-arg=-Wl,-z,stack-size=8388608 \
   -Clink-arg=-Wl,--wrap=stat,--wrap=lstat,--wrap=fstat,--wrap=fstatat"
 # (driver/stat.rs takes the place of the stat family, for file modes)
@@ -129,10 +147,10 @@ export CARGO_TARGET_WASM32_WASIP1_THREADS_RUSTFLAGS="-Zunstable-options -Clinker
 "$SDK/bin/llvm-strip" -o "$OUT/rustc.wasm" "$HERE/driver/target/$T/release/rustc.wasm"
 
 # The libraries a no_std program links, where rustc's sysroot has them.
-L=$STAGE1/lib/rustlib/wasm32-unknown-unknown/lib
+L=$LIBS/target/wasm32-unknown-unknown/release/deps
 P=$OUT/rust-libs/lib/rustlib/wasm32-unknown-unknown/lib
 rm -rf "$OUT/rust-libs" && mkdir -p "$P"
-for c in core compiler_builtins; do cp "$L"/lib$c-*.rlib "$L"/lib$c-*.rmeta "$P/"; done
+for c in core compiler_builtins; do cp "$L"/lib$c-*.rlib "$P/"; done
 node "$HERE/../tools/pack.mjs" "$OUT/rust.pack" lib="$OUT/rust-libs/lib"
 rm -rf "$OUT/rust-libs"
 ls -l "$OUT/rustc.wasm" "$OUT/rust.pack"

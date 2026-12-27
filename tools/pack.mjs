@@ -13,7 +13,8 @@
 // compiles with exactly the headers the checker knows. --sources: the C wasmplc-build
 // compiles beside a program, at /src/wasmplc-toolchain/wasmplc-build and
 // /src/wasmplc-toolchain/modkit, the Python debugger's own tree too.
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 export function pack(files) {
@@ -83,7 +84,8 @@ function sources(repo) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run as a command (by any path to this file, a link too), not imported.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [out, ...rest] = process.argv.slice(2);
   let files;
   if (rest[0] === "--sysroot") files = sysroot(rest[1], rest[2], rest[3]);

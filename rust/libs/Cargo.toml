@@ -1,0 +1,15 @@
+# The Rust libraries a program links, built from the installed Rust's sources
+# (rust/build.sh, step 2): this crate is empty, its dependencies are the product.
+[package]
+name = "libs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[workspace]
+
+[profile.release]
+debug = 0

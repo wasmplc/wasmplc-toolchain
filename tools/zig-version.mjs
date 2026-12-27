@@ -5,7 +5,8 @@
 // when the module kit came to this repository.
 //
 //   node tools/zig-version.mjs        prints it
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export function zigVersion() {
   const source = readFileSync(new URL("../modkit/src/wasm_cc.rs", import.meta.url), "utf8");
@@ -14,4 +15,5 @@ export function zigVersion() {
   return said[1];
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) console.log(zigVersion());
+// Run as a command (by any path to this file, a link too), not imported.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) console.log(zigVersion());

@@ -18,6 +18,7 @@
 # takes a while (half an hour on 16 cores); later ones only link.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../tools/wasm-features.sh"
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 WAMR_DIR=$(cd "${WAMR_DIR:-$HERE/../../wasm-micro-runtime}" && pwd)
 pin() { node -e "console.log(require('$HERE/../pins.json')$1)"; }
@@ -110,11 +111,27 @@ cmake -G Ninja -Wno-dev -S "$WAMR_DIR/wamr-compiler" -B "$B/wamrc" -DCMAKE_BUILD
   -DWAMR_BUILD_INVOKE_NATIVE_GENERAL=1 -DWAMR_BUILD_LIBC_WASI=0 -DWAMR_BUILD_LIBC_UVWASI=0 \
   -DWAMR_BUILD_LIB_PTHREAD=0 -DWAMR_BUILD_LIB_WASI_THREADS=0 >/dev/null
 ninja -C "$B/wamrc" aotclib vmlib CMakeFiles/wamrc.dir/main.c.obj
-"$SDK/bin/clang++" --target=wasm32-wasip1 --sysroot "$SDK/share/wasi-sysroot" -mcpu=lime1 -O2 -fno-exceptions -fno-rtti \
-  "$B/wamrc/CMakeFiles/wamrc.dir/main.c.obj" "$B/wamrc/libaotclib.a" "$B/wamrc/libvmlib.a" \
-  $(for l in $LIBS; do echo "$L/wasm/$l"; done) -lwasi-emulated-mman -ldl \
-  -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all \
-  -o "$OUT/wamrc.wasm"
+# --no-wasm-opt, then the pinned wasm-opt: clang, linking for WebAssembly at
+# -O, runs a wasm-opt it finds on PATH over the result, unasked - wamrc.wasm
+# was then whatever that machine's wasm-opt made of it, or unoptimized where
+# it had none (as clang/build.sh's files were, until 2026-12-25).
+LINK="--target=wasm32-wasip1 --sysroot $SDK/share/wasi-sysroot -mcpu=lime1 -O2 -fno-exceptions -fno-rtti --no-wasm-opt
+  $B/wamrc/CMakeFiles/wamrc.dir/main.c.obj $B/wamrc/libaotclib.a $B/wamrc/libvmlib.a
+  $(for l in $LIBS; do echo "$L/wasm/$l"; done) -lwasi-emulated-mman -ldl
+  -Wl,--max-memory=4294967296 -Wl,-z,stack-size=8388608,--stack-first -Wl,--strip-all"
+# The wasm-opt pass takes a quarter of an hour: the file is kept in build/out
+# with the hash of what it was made from - the command, WAMR's objects,
+# LLVM's libraries, the wasm-opt - and made again only when that hash is
+# another (as clang/build.sh keeps its two).
+mkdir -p "$B/out"
+FROM=$({ echo "$LINK" | sed "s|$(cd "$HERE/.." && pwd)|.|g"; echo "wasm-opt $(pin .binaryen.version) -O2 $WASM_FEATURES_LIME1"
+  cat "$B/wamrc/CMakeFiles/wamrc.dir/main.c.obj" "$B/wamrc/libaotclib.a" "$B/wamrc/libvmlib.a" $(for l in $LIBS; do echo "$L/wasm/$l"; done); } | sha256sum | cut -d' ' -f1)
+if [ ! -f "$B/out/wamrc.wasm" ] || [ "$(cat "$B/out/wamrc.from" 2>/dev/null)" != "$FROM" ]; then
+  "$SDK/bin/clang++" $LINK -o "$B/out/wamrc.wasm"
+  "$HERE/../tools/wasm-opt-pinned.sh" -O2 $WASM_FEATURES_LIME1 "$B/out/wamrc.wasm" -o "$B/out/wamrc.wasm"
+  echo "$FROM" > "$B/out/wamrc.from"
+fi
+cp "$B/out/wamrc.wasm" "$OUT/wamrc.wasm"
 printf '{"compiler":"wamrc","version":"%s","commit":"%s"}\n' "$(node "$HERE/../tools/wamr-pin.mjs" tag | sed 's/^WAMR-//')" \
   "$(git -C "$WAMR_DIR" rev-parse HEAD)" > "$OUT/identity.json"
 ls -l "$OUT/wamrc.wasm"

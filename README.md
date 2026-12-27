@@ -220,10 +220,12 @@ rustc runs on the threads host in `js/src/wasi.js` (`runWasiThreads`: every
 thread a worker over one shared memory, so a page needs cross-origin
 isolation for SharedArrayBuffer), with its sysroot at `/`: `bin/rustc` a
 symbolic link that `argv[0]` names, `lib/rustlib/` from the pack, and
-`RUSTC_ICE=0`. The Rust checkout is built unchanged, with
-`rust/bootstrap.toml` passed to `./x`. `test/rustc.mjs` compiles a program
-with the shipped files to a static library whose object is byte for byte
-the native stage-1 rustc's, then links it with `cc.wasm` and runs it.
+`RUSTC_ICE=0`. The compiler's crates come from the Rust checkout,
+unchanged, and are compiled - as the libraries are, from its own `rust-src`
+- by the Rust release `pins.json` names, installed with rustup: the same
+commit, so no compiler is built for this machine. `test/rustc.mjs` compiles
+a program with the shipped files to a static library whose object is byte
+for byte that native rustc's, then links it with `cc.wasm` and runs it.
 
 ## JavaScript: `js/`
 
