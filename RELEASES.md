@@ -6,7 +6,7 @@ released the same way. No tool has a way of its own.
 
 **Status: iecf's part has its workflow (`.github/workflows/iecf.yml`), and
 the other tools do not yet.** Until they do, `build.sh` builds everything on
-one machine. Test 2 waits for every tool to have a release here.
+one machine. The toolchain test waits for every tool to have a release here.
 
 ## The rule
 
@@ -16,16 +16,16 @@ one machine. Test 2 waits for every tool to have a release here.
 2. **It is built from exactly that release**, in its own folder, needing no
    other tool of the toolchain. (`cc`, `wamrc` and `rustc` link from the one
    LLVM, which is released once for the three.)
-3. **Test 1: the tool alone.** Is this `.wasm` a correct build of the tool?
+3. **The tool test: the tool alone.** Is this `.wasm` a correct build of the tool?
    It passes: the files are published here as that tool's release. It fails:
    nothing is published, and all stops.
-4. **Test 2: the whole toolchain with the new tool in it.** Do all of them
+4. **The toolchain test: everything, with the new tool in it.** Do all of them
    still work together? It passes: the toolchain's pin of the tool moves,
    and that set may become the next toolchain release. It fails: the
    toolchain stays with the tool's release before, and no server and no
    browser is given the new one.
 
-| | Test 1: the tool alone | Test 2: the whole toolchain |
+| | The tool test | The toolchain test |
 |---|---|---|
 | Tests | the `.wasm` files just built | those, with every other tool's released files |
 | How | against the tool's own native release: the same output for the same input | whole programs - Structured Text, Python, both - built, run, and their results checked |
@@ -53,7 +53,7 @@ What follows from it:
 | `rustc`: the compiler and the libraries | Rust |
 
 `wasmplc-build`, the module kit, the runner and `js/` are this repository's
-own code, not a tool built from another's release: test 2 is their test.
+own code, not a tool built from another's release: the toolchain test is their test.
 
 ## How a release is noticed
 
@@ -64,10 +64,10 @@ tool's workflow. (zig's version, which is no submodule, is
 one and sends it nothing.
 
 - **For now a person points it.** The change on `main` starts the build and
-  test 1. The pin has then moved before test 2, which cannot run yet.
+  the tool test. The pin has then moved before the toolchain test, which cannot run yet.
 - **Later Renovate does**, run in this repository's own GitHub Actions: it
   looks for releases and opens a pull request that points the submodule at a
-  new one. Tests 1 and 2 run on the pull request, and merging it is the pin
+  new one. The tool test and the toolchain test run on the pull request, and merging it is the pin
   moving.
 
 Another project tells nobody who packages it, so somebody has to look, as

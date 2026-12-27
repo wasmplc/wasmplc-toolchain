@@ -1,5 +1,5 @@
 # iecf's part (RELEASES.md): sources/iecf pointed at a release of iecf is
-# built to WebAssembly, tested alone (test 1), and published here as the
+# built to WebAssembly, tested alone (the tool test), and published here as the
 # release iecf-v<version>. Nothing else starts it but this file changing.
 # A version already published is built and tested, and not published again.
 name: iecf
@@ -51,9 +51,9 @@ jobs:
       - name: The server's runner
         run: cargo build --locked --release -p wasmplc-wasm-tool
 
-      - name: "Test 1: the checker"
+      - name: "Tool test: the checker"
         run: node test/iecf.mjs "$RUNNER_TEMP/iecf/stamped.wasm"
-      - name: "Test 1: the compiler, against iecf's own release"
+      - name: "Tool test: the compiler, against iecf's own release"
         run: |
           node --no-warnings test/iecf-cli.mjs "$RUNNER_TEMP/iecf/iecf-cli.wasm" "$RUNNER_TEMP/native/iecf" \
             sources/iecf target/release/wasmplc-wasm-tool
