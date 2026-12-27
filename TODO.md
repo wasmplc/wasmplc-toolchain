@@ -42,3 +42,22 @@ compiler for wasmplc-build, not one a person can call as `cc`.
 
 3. Not planned: zig itself built to WebAssembly. It would be `zig cc` for
    every command, and it is weeks of work that may not come to anything.
+
+## Tests: a missing tool fails, never skips
+
+A test of `wasmplc-build` whose compiler is not installed prints that it
+skips and returns, and `cargo test` counts it as passed: with no compilers
+at all about 130 tests pass having run nothing, and with every compiler but
+`wamrc` six do, wholly or in part.
+
+1. **Each of them fails instead, naming the tool it needs**
+   (`installed_compiler` and `mpy_environment` in
+   `wasmplc-build/tests/support/mod.rs`, and the tests that look for
+   `wamrc` or `readelf` themselves).
+
+2. **The eight tests that need `wamrc` run with the one built here**, from
+   `sources/wasm-micro-runtime` (`wamrc/build.sh`), or a released one: not
+   a native `wamrc` on `PATH`, and not whatever is in `dist/`. Two of them
+   fail without it today (`build_functions.rs`), six skip
+   (`aot_command.rs`, `aot_xtensa.rs`, `reproducible.rs`). A `wamrc` in
+   WebAssembly must be told the processor: it has none to ask.
