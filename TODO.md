@@ -2,6 +2,32 @@
 
 What is planned and not done. An item leaves this file when it is done.
 
+## `cc` without zig, and one checker for C and C++
+
+Decided 2026-12-27 (`RELEASES.md`, "LLVM: WasmPLC's fork is the base"). To be
+done before `cc` is first released, so that no `cc` is published and then
+replaced by another.
+
+Tried that day with a stand-in for `zig cc`: clang 22.1.8, the fork's own
+headers, and wasi-sdk 29's C library. Structured Text programs and a C++
+sample came out byte for byte the same; a program with Python tasks 1.6%
+smaller and as fast; the tests that build and run programs passed. Not tried:
+`cc.wasm` itself built so, and a Python program on a controller.
+
+1. **`cc`**: `clang/gen-cc.mjs` writes clang's own commands in place of the
+   ones recorded from `zig cc -###`, and the sysroot pack takes the fork's
+   headers and wasi-sdk's C library in place of zig's. `wasmplc-build` and
+   the module kit call it by its own name, not as a zig.
+2. **One checker for C and C++**, the C++ one. `clang/check.cpp` says
+   `-x c++` for every file; a `.c` file is to have C's options instead, for
+   the target C is built for (freestanding, no C library). `js/src/c.js` uses
+   it, and `aro/` goes. It is the same clang as `cc`, so it no longer differs
+   from the build now and then, as Aro does. It costs whoever writes only C a
+   first download of 6.9 MB in place of 0.6 MB (compressed).
+3. **`llvm/wasi.patch` becomes a commit of the fork**, and the fork is tagged.
+4. **What still uses zig then**: MicroPython's tools (wasi-sdk's clang could
+   build them; not tried) and wasmplc-core's screen drawer (below).
+
 ## `cc`: accept more than the calls wasmplc-build makes
 
 `cc.wasm` holds clang's compiler (cc1) and lld's WebAssembly linker, and a

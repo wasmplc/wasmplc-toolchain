@@ -72,19 +72,69 @@ has it.
 |---|---|
 | `iecf`: the checker and the compiler | iecf |
 | `micropython`: the checker and `mpy-cross` | MicroPython |
-| `cc`: `zig cc`, the C and C++ checkers, the sysroot | zig |
+| `cc`: the C and C++ compiler, the one checker for both, the sysroot | WasmPLC's LLVM fork |
 | `wasm-opt`: the command and `binaryen.js` | Binaryen |
 | `wamrc` | WasmPLC's WAMR fork |
 | `rustc`: the compiler and the libraries | Rust |
 
+`cc`'s row is what it will be at its first release; "LLVM" below says what
+it is today.
+
 `wasmplc-build`, the module kit, the runner and `js/` are this repository's
 own code, not a tool built from another's release: the toolchain test is their test.
+
+## LLVM: WasmPLC's fork is the base
+
+Decided 2026-12-27, and not built yet (`TODO.md`, "`cc` without zig").
+
+Today zig stands above it. `cc` was made to be `zig cc`, byte for byte, so it
+has zig's headers, C library and options, and the fork must be the LLVM that
+is inside the pinned zig:
+
+```
+                    zig 0.17.1
+                        |
+        picks the LLVM version, gives headers + C library
+                        |
+                        v
+                 our LLVM fork            also zig's: the C checker (Aro),
+                        |                 MicroPython's tools, core's screen code
+        +---------------+---------------+
+        v               v               v
+ cc + C++ checker     wamrc           rustc
+```
+
+Before `cc` is first released:
+
+```
+ standard LLVM + Espressif's ESP32-S3 + our fixes
+                        |
+                        v
+                 our LLVM fork                    wasi-sdk
+             (built once for all)               (C library)
+                        |                            |
+        +---------------+---------------+            |
+        v               v               v            |
+      wamrc           rustc    cc + one checker  <---+
+                                for C and C++
+
+ on their own:  iecf <- Rust    wasm-opt <- Binaryen    micropython
+```
+
+- **The fork picks the LLVM version**, not zig. It moves when Espressif's part
+  is there for the new version.
+- **A person moves it**: puts the changes on the new LLVM, resolves the
+  conflicts in git, tries it on an ESP32-S3, and tags it. No script patches
+  LLVM as it is built: `llvm/wasi.patch` becomes a commit of the fork.
+- **LLVM is built once** and released; `cc`, `wamrc` and `rustc` link from
+  that release.
+- **`cc`'s tool test** is against the same fork built for Linux, not zig.
 
 ## How a release is noticed
 
 One way for every tool, WasmPLC's own and another project's alike: the tool's
 submodule in `sources/` is pointed at the release, and that change starts the
-tool's workflow. (zig's version, which is no submodule, is
+tool's workflow. (zig's version, while zig is used, is no submodule but
 `modkit/src/wasm_cc.rs`'s.) The tool's own repository knows nothing of this
 one and sends it nothing.
 
@@ -99,9 +149,9 @@ Another project tells nobody who packages it, so somebody has to look, as
 conda-forge's and Homebrew's bots do. Looking is not building: with no new
 release nothing is built.
 
-A pull request suits this for a second reason: a new zig or Rust often needs
-work here first (a new zig may bring a new LLVM, which moves the fork). Until
-that is done its tests fail, and nothing is published.
+A pull request suits this for a second reason: a new Rust often needs work
+here first (it may want a newer LLVM than the fork is). Until that is done its
+tests fail, and nothing is published.
 
 ## Not decided
 
