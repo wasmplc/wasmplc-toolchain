@@ -67,6 +67,43 @@ Python tasks. `objects.pack` has it compiled already.
 | `modkit/printf` | 27 KB | numbers to `STRING` |
 | `wasmplc-build/mpy/`, `wasmplc_dbg.h` | 20 KB | the VM's settings, exceptions and log; the debugger |
 
+## How iecf's part is built
+
+```
+  sources/iecf                     Rust
+  (at a release)          (rust-toolchain.toml's)
+        |                            |
+        +-------------+--------------+
+                      v
+               iecf/build.sh
+                      |
+        +-------------+--------------+
+        v                            v
+     checker                     compiler
+ errors as you type         Structured Text to C
+        |                            |
+        v                            v
+    iecf.wasm                  iecf-cli.wasm
+        |                            |
+        +-------------+--------------+
+                      v
+     the tool test (test/iecf.mjs, test/iecf-cli.mjs)
+ checker: the errors it must find, and where
+ compiler: the same C as iecf's own release for Linux
+                      |
+         fails <------+------> passes
+           |                     |
+   nothing published     release iecf-v<version>-wasm-build<n>
+```
+
+And a program in Structured Text:
+
+```
+ main.st --> iecf-cli.wasm --> C --+
+                                   +--> cc.wasm --> program.wasm --> controller
+ the glue, libm (sources.pack) ----+
+```
+
 ## How MicroPython's part is built
 
 ```
