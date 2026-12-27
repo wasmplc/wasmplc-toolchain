@@ -41,6 +41,23 @@ What follows from it:
   reads it.
 - A test whose tool is missing fails. It never skips.
 
+## What starts the toolchain test
+
+It is not written yet: it needs every tool to have a release here. Two
+things will start it:
+
+1. **A tool's new release.** The last step of the tool's workflow, after its
+   files are published: build, tool test, publish, toolchain test. One
+   workflow file, which every tool's calls.
+2. **A change of this repository's own code** (`wasmplc-build/`, `modkit/`,
+   `wasm-tool/`, `js/`). No tool's release covers it, and this is its test.
+
+It downloads the released files of every tool and checks their hashes, builds
+this repository's own code, and builds and runs whole programs. It compiles no
+tool. When it passes, that exact set of versions may become the next toolchain
+release. When it fails, the new tool's release stays, and no toolchain release
+has it.
+
 ## The tools
 
 | Released here | Follows the releases of |
