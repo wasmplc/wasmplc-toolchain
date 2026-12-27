@@ -10,7 +10,24 @@
 
 Every compiler that needs LLVM links from one source, our fork of the release
 inside zig. It is compiled twice: once for all of them, and once with threads,
-which `rustc` needs.
+which `rustc` needs. (What changes before `cc` is released, with zig no
+longer above LLVM: `RELEASES.md`, "LLVM".)
+
+Which parts need our fork of LLVM, and so wait for it:
+
+| Part | Our LLVM fork |
+|---|---|
+| iecf | no: Rust |
+| MicroPython's tools | no: wasi-sdk |
+| `wasm-opt` | no: wasi-sdk |
+| `cc`, the C++ checker | yes |
+| `wamrc` | yes, with the ESP32-S3's part of it |
+| `rustc` | yes |
+
+wasi-sdk's clang is LLVM too, another version of it, compiled by the wasi-sdk
+project and downloaded. That version need not be our fork's: there clang only
+builds a tool, and the tool's test compares what the tool does. What `cc`
+makes is in a user's program, and `cc` is the fork.
 
 | Part | Script |
 |---|---|
@@ -33,11 +50,62 @@ which `rustc` needs.
 VM that runs it is C, in `sources.pack`; `cc` links it into a program that has
 Python tasks. `objects.pack` has it compiled already.
 
+```
+ main.py --> mpy-cross.wasm --> bytecode --+
+                                           +--> cc.wasm --> program.wasm --> controller
+ the VM's C -------------------------------+
+```
+
+`sources.pack` is all the C that is compiled into users' programs:
+
+| In it | Size | For |
+|---|---:|---|
+| MicroPython's VM | 2.7 MB | programs with Python tasks |
+| the same VM for the debugger | 2.7 MB | stopping in Python |
+| `modkit/libm` | 137 KB | `SIN`, `SQRT`, `EXPT`, ... |
+| the glue for iecf and matiec | 74 KB | makes their C a WasmPLC program |
+| `modkit/printf` | 27 KB | numbers to `STRING` |
+| `wasmplc-build/mpy/`, `wasmplc_dbg.h` | 20 KB | the VM's settings, exceptions and log; the debugger |
+
+## How MicroPython's part is built
+
+```
+  sources/micropython                 wasi-sdk
+  (at a release)             (clang + C library, downloaded)
+           |                              |
+           +--------------+---------------+
+                          v
+               micropython/build.sh          then wasm-opt, on each .wasm
+                          |
+       +------------------+--------------------+
+       v                  v                    v
+    checker           mpy-cross             the VM
+       |           (exnref, and legacy         | stays C, generated with
+       |            for older browsers)        | our settings
+       v                  v                    v
+micropython.wasm   mpy-cross.wasm       micropython-vm.tar
+       |           mpy-cross-legacy.wasm       |
+       +------------------+--------------------+
+                          v
+          the tool test (test/micropython.mjs)
+   checker, mpy-cross: as the native mpy-cross does
+   VM: runs what mpy-cross.wasm wrote
+                          |
+             fails <------+------> passes
+               |                     |
+       nothing published     release micropython-v<version>-wasm-build<n>
+```
+
+A native `mpy-cross` is built from the same source, for the test alone. Why the
+VM is in the release: `RELEASES.md`, "The tools".
+
 ## What is checked
 
 | Check | Proves |
 |---|---|
 | `test/features.sh` | each file uses only the WebAssembly features allowed |
+| `test/iecf.mjs`, `test/iecf-cli.mjs` | iecf's tool test: its checker, and its compiler against iecf's own release |
+| `test/micropython.mjs` | MicroPython's tool test, the VM with it |
 | `test/cc.mjs` | `cc.wasm` gives the same bytes as `zig cc` |
 | `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
 | `test/rustc.mjs` | `rustc.wasm` gives the same object as the native rustc |

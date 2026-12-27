@@ -25,8 +25,11 @@ smaller and as fast; the tests that build and run programs passed. Not tried:
    from the build now and then, as Aro does. It costs whoever writes only C a
    first download of 6.9 MB in place of 0.6 MB (compressed).
 3. **`llvm/wasi.patch` becomes a commit of the fork**, and the fork is tagged.
-4. **What still uses zig then**: wasmplc-core's screen drawer (below).
-   (MicroPython's tools are built by wasi-sdk since 2026-12-27.)
+4. **What still uses zig then**: wasmplc-core's screen drawer (below), and
+   `tools/wasm-opt.sh`, which compiles the C++ exceptions' code from zig's
+   `lib/`. The fork has the same code; it compiles from there (tried
+   2026-12-27, the whole `wasm-opt` not yet). (MicroPython's tools are built
+   by wasi-sdk since 2026-12-27.)
 
 ## MicroPython's VM from its release
 

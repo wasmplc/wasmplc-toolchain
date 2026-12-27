@@ -120,7 +120,7 @@ text{fill:#e8eef4}
 <text x="36" y="651.0" class="b" text-anchor="start">MicroPython</text>
 <path class="ln" d="M374 646.0L398 646.0" marker-end="url(#a)"/>
 <rect x="402" y="626.0" width="174" height="40" rx="8" class="f-bg s-edge"/>
-<text x="489" y="651.0" class="" text-anchor="middle">zig cc</text>
+<text x="489" y="651.0" class="" text-anchor="middle">wasi-sdk</text>
 <path class="ln" d="M578 646.0L594 646.0"/>
 <path class="ln" d="M594 622.0L594 670.0"/>
 <path class="ln" d="M594 622.0L614 622.0" marker-end="url(#a)"/>
