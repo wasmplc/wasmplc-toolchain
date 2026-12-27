@@ -155,7 +155,7 @@ use wasmplc_modkit::python_text::{float_repr, python_repr, str_repr};
 /// bracket never closed ("'(' was never closed", on the bracket's line,
 /// where Ruff names the end of the file). Ruff's Rust-worded
 /// `ParseIntError { .. }` for a number it cannot read is "invalid syntax".
-/// The line is CPython's on every case of the golden corpus.
+/// The line is CPython's too.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyntaxError {
     pub message: String,
