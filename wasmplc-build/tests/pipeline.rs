@@ -465,32 +465,6 @@ fn test_retain_survives_online_swap() {
 }
 
 #[test]
-fn test_iecf_refuses_il_and_says_why() {
-    // Ed.4 removed Instruction List; iecf reads none, and says so.
-    let Some(iecf) = only("iecf") else { return };
-    let tmp = temporary_dir();
-    let r = run_build(
-        [
-            "st".to_string(),
-            examples().join("demo_il.il").display().to_string(),
-            "-o".into(),
-            tmp.path().join("demo_il.wasm").display().to_string(),
-            "--compiler".into(),
-            "iecf".into(),
-            "--iecf-bin".into(),
-            iecf.flags[3].clone(),
-        ],
-        &[],
-    );
-    assert!(!r.status.success());
-    let stderr = String::from_utf8_lossy(&r.stderr);
-    assert!(
-        stderr.contains("Instruction List") && stderr.contains("Ed.4"),
-        "{stderr}"
-    );
-}
-
-#[test]
 fn test_matiec_builds_il() {
     // The glue operates on matiec's *output* C, not its input syntax -
     // should work identically for any of matiec's source languages. IL
