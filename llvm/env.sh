@@ -3,6 +3,9 @@
 #   LLVM   the folder of the pinned LLVM: src/, host/ (table generators and
 #          llvm-config, for this machine), wasm/, threads/
 #   SDK    wasi-sdk, whose clang compiles LLVM and links every compiler
+# One language for every build: the order `ls` names LLVM's libraries in is the
+# order they are linked in, and it is another in another language.
+export LC_ALL=C.UTF-8
 LLVM_REVISION=$("${TOOLCHAIN:?}/tools/source.sh" --pin llvm-project)
 LLVM=$TOOLCHAIN/llvm/build/$(echo "$LLVM_REVISION" | cut -c1-12)
 # wasi-sdk's release and its archive's SHA-256: pinned here.

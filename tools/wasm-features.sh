@@ -13,3 +13,7 @@ WASM_FEATURES_GENERIC="--enable-bulk-memory --enable-bulk-memory-opt --enable-ca
 # -mcpu=lime1: llvm/build.sh's.
 WASM_FEATURES_LIME1="--enable-bulk-memory-opt --enable-call-indirect-overlong --enable-extended-const
   --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-sign-ext"
+
+# rustc's: lime1 with threads (rust/build.sh), whose memory is shared and filled
+# by bulk-memory's instructions.
+WASM_FEATURES_THREADS="$WASM_FEATURES_LIME1 --enable-threads --enable-bulk-memory"

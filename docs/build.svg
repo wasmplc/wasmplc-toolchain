@@ -46,7 +46,7 @@ text{fill:#e8eef4}
 <text x="406" y="92" class="d b" text-anchor="start">Built with</text>
 <text x="620" y="92" class="d b" text-anchor="start">File in dist/</text>
 <text x="24" y="130" class="h hv" text-anchor="start">Need LLVM</text>
-<text x="976" y="130" class="d" text-anchor="end">hours to compile, minutes once cached</text>
+<text x="976" y="130" class="d" text-anchor="end">downloaded from its release here</text>
 <rect x="16" y="148" width="968" height="160" rx="10" class="f-lane"/>
 <rect x="24" y="184" width="348" height="40" rx="8" class="f-src"/>
 <text x="36" y="201" class="b" text-anchor="start">LLVM, our fork</text>

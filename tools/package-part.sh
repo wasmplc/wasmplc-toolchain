@@ -46,8 +46,8 @@ if [ -n "$source" ]; then
 else
   made=$(git -C "$TOOLCHAIN" log -1 --format=%ct)
 fi
-# LLVM is in wamrc too.
-case $submodule in llvm-project | wasm-micro-runtime)
+# LLVM is in wamrc and rustc too.
+case $submodule in llvm-project | wasm-micro-runtime | rust)
   . "$TOOLCHAIN/llvm/env.sh"
   licence=$LLVM/licenses/llvm-LICENSE.TXT
   [ -f "$licence" ] || licence=$LLVM/src/llvm/LICENSE.TXT
@@ -56,6 +56,8 @@ esac
 # The C library is in every file, Rust's own library in those rustc makes.
 cp -r "$TOOLCHAIN/tools/licenses/wasi-libc" "$work/$name/licenses/"
 [ -z "$source" ] || [ ! -f "$source/Cargo.toml" ] || cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$work/$name/licenses/rust-COPYRIGHT-library.html"
+# rustc's own notice names every crate that is in it.
+[ "$submodule" != rust ] || cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT.html" "$work/$name/licenses/rust-COPYRIGHT.html"
 node -e '
   const { readFileSync, writeFileSync } = require("fs");
   const { basename, join } = require("path");
