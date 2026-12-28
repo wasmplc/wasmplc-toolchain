@@ -54,6 +54,10 @@ jobs:
 
       - name: Build
         run: tools/ci-run.sh wasm-opt/build.sh "$RUNNER_TEMP/wasm-opt"
+      - name: Pack
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: tools/ci-run.sh tools/package-part.sh wasm-opt=binaryen "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/wasm-opt/*.wasm
       - name: The server's runner
         run: cargo build --locked --release -p wasmplc-wasm-tool
 
@@ -62,10 +66,6 @@ jobs:
           tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/wasm-opt.mjs "$RUNNER_TEMP/wasm-opt" \
             "$RUNNER_TEMP/native/bin/wasm-opt" target/release/wasmplc-wasm-tool
 
-      - name: Pack
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
-        run: tools/ci-run.sh tools/package-part.sh wasm-opt=binaryen "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/wasm-opt/*.wasm
       - uses: actions/upload-artifact@v6
         with:
           name: wasm-opt

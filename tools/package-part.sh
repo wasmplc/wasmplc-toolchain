@@ -26,7 +26,11 @@ mkdir -p "$work/$name/licenses"
 for f in "$@"; do
   # A file that names a folder of the machine that built it is not given out.
   for folder in "$TOOLCHAIN" "$HOME"; do
-    ! grep -qaF "$folder/" "$f" || { echo "package-part: $f has the path $folder in it" >&2; exit 1; }
+    ! grep -qaF "$folder/" "$f" || {
+      echo "package-part: $f names folders of this machine:" >&2
+      grep -aoE "$folder/[A-Za-z0-9_./+-]*" "$f" | sort -u | head -20 >&2
+      exit 1
+    }
   done
   cp "$f" "$work/$name/"
 done

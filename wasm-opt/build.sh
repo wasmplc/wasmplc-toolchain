@@ -40,12 +40,15 @@ if [ ! -f "$L/.fetched" ]; then
   touch "$L/.fetched"
 fi
 EH="-fwasm-exceptions -mllvm -wasm-use-legacy-eh=true"
+# No folder of the machine that builds it in the file (an assertion names its
+# source): the last of these that fits is the one clang takes.
+NO_PATHS="-ffile-prefix-map=$TOOLCHAIN=/toolchain -ffile-prefix-map=$L=/llvm -ffile-prefix-map=$B/src=/binaryen"
 for f in cxa_exception cxa_personality cxa_exception_storage fallback_malloc; do
-  "$SDK/bin/clang++" --target=wasm32-wasip1 -O2 -DNDEBUG -w -std=c++23 $EH -D_LIBCXXABI_BUILDING_LIBRARY -D_LIBCPP_BUILDING_LIBRARY \
+  "$SDK/bin/clang++" --target=wasm32-wasip1 -O2 -DNDEBUG -w $NO_PATHS -std=c++23 $EH -D_LIBCXXABI_BUILDING_LIBRARY -D_LIBCPP_BUILDING_LIBRARY \
     -D_LIBCXXABI_HAS_NO_THREADS -DLIBCXXABI_NON_DEMANGLING_TERMINATE -I"$L/libcxxabi/include" -I"$L/libcxxabi/src" \
     -I"$L/libcxx" -I"$L/libcxx/src" -I"$L/libunwind/include" -c "$L/libcxxabi/src/$f.cpp" -o "$B/eh/$f.o"
 done
-"$SDK/bin/clang" --target=wasm32-wasip1 -O2 -DNDEBUG -w $EH -D_LIBUNWIND_HAS_NO_THREADS -D_LIBUNWIND_HIDE_SYMBOLS -fdeclspec \
+"$SDK/bin/clang" --target=wasm32-wasip1 -O2 -DNDEBUG -w $NO_PATHS $EH -D_LIBUNWIND_HAS_NO_THREADS -D_LIBUNWIND_HIDE_SYMBOLS -fdeclspec \
   -I"$L/libunwind/include" -I"$L/libunwind/src" -c "$L/libunwind/src/Unwind-wasm.c" -o "$B/eh/unwind.o"
 "$SDK/bin/clang" --target=wasm32-wasip1 -O2 -c "$TOOLCHAIN/wasm-opt/flock.c" -o "$B/eh/flock.o"
 
@@ -55,7 +58,7 @@ if [ ! -f "$B/build/build.ninja" ]; then
   mkdir -p "$B/src/test/lit" && : > "$B/src/test/lit/CMakeLists.txt"
   cmake -G Ninja -Wno-dev -S "$B/src" -B "$B/build" -DCMAKE_TOOLCHAIN_FILE="$SDK/share/cmake/wasi-sdk-p1.cmake" \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DENABLE_WERROR=OFF -DBUILD_SHARED_LIBS=OFF \
-    "-DCMAKE_CXX_FLAGS=$EH -ffile-prefix-map=$B/src=/binaryen -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_MMAN" \
+    "-DCMAKE_CXX_FLAGS=$EH $NO_PATHS -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_MMAN" \
     "-DCMAKE_EXE_LINKER_FLAGS=$(echo "$B"/eh/*.o) --no-wasm-opt -lwasi-emulated-process-clocks -lwasi-emulated-signal -lwasi-emulated-mman -Wl,-z,stack-size=8388608,--stack-first" >/dev/null
 fi
 ninja -C "$B/build" wasm-opt
