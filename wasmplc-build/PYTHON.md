@@ -452,12 +452,13 @@ never touches any of this and builds byte-identical to a toolchain
 without it - pinned by test.
 
 **The embed tree is coupled to the config.** `wasmplc-toolchain/wasmplc-build/mpy/
-micropython_embed/` is generated (`make -C wasmplc-toolchain/wasmplc-build/mpy MPY_DIR=...`)
+micropython_embed/` is generated (`wasmplc-toolchain/micropython/build.sh`, in MicroPython's release here)
 with `wasmplc-toolchain/wasmplc-build/mpy/mpconfigport.h` on the include path, and the
 generated qstr tables and headers DEPEND on that config. Changing
 `mpconfigport.h` (a ROM level, float impl, `MICROPY_ENABLE_SOURCE_LINE`)
-requires REGENERATING the tree, or the build compiles a stale
-configuration without complaint. The config's non-obvious choices:
+requires another build of MicroPython's release (`BUILD` in
+`.github/workflows/micropython.yml`): `tools/vm.sh` refuses a tree
+generated with another config. The config's non-obvious choices:
 compiler OUT + `MICROPY_PERSISTENT_CODE_LOAD` (bytecode arrives
 frozen), float `DOUBLE` + `LONGINT_IMPL_MPZ` (REAL/LREAL, and the
 64-bit integers - a LINT of microseconds for T#1h is past 31-bit small

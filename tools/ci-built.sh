@@ -11,6 +11,8 @@
 #
 # With a file, "published" is that the release has that file: a tool built in
 # parts, each a file (LLVM), has what is missing built and no more.
+# With `-` for the release, only a run is looked for: the toolchain test runs at
+# a change of this repository's code, whether or not its version is released.
 # Such a run is a finished, successful one that still has its files (GitHub
 # keeps them 90 days), of a commit where each <path> (all that the tool is made
 # and tested from) and the workflow's BUILD are as they are in this one. Never
@@ -33,7 +35,8 @@ ask() { # curl's options and an address
 get() { ask -f "$1"; }
 said=$(mktemp)
 trap 'rm -f "$said"' EXIT
-answer=$(ask -o "$said" -w '%{http_code}' "$repository/releases/tags/$release")
+answer=404
+[ "$release" = - ] || answer=$(ask -o "$said" -w '%{http_code}' "$repository/releases/tags/$release")
 case $answer in
   200)
     if [ -z "$file" ] || node -e '
@@ -47,7 +50,7 @@ case $answer in
 esac
 made_from() { # commit
   for p in "$@"; do [ "$p" = "$1" ] || git rev-parse -q --verify "$1:$p" || { echo "ci-built: no $p in $1" >&2; return 1; }; done
-  git show "$1:.github/workflows/$workflow" | grep '^  BUILD:'
+  git show "$1:.github/workflows/$workflow" | grep '^  \(BUILD\|VERSION\):'
 }
 here=$(made_from HEAD "$@")
 runs=$(get "$api/workflows/$workflow/runs?status=success&per_page=100" | node -e '

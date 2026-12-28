@@ -134,7 +134,7 @@ jobs:
             echo "$release is published already"
             exit 0
           fi
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "wamrc $VERSION for WebAssembly, build $BUILD" \
             --notes "wamrc of [WasmPLC's WAMR $VERSION](https://github.com/wasmplc/wasm-micro-runtime/tree/WAMR-$VERSION), WAMR's ahead-of-time compiler: a .wasm program to a controller's own machine code (wamrc.wasm; WASI), built by this repository." \
             release/*

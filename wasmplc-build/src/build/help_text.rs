@@ -132,8 +132,8 @@ options:
                         bound is linear in this, spec/languages.md §2.1)
   --py-debug, --debug   statement-level debug build, with pause/resume
                         exports. With Python tasks, Python's statements stop
-                        (settrace VM hooks; needs the debug embed tree - `make
-                        -C wasmplc-toolchain/wasmplc-build/mpy/debug MPY_DIR=...`); without, the ST
+                        (settrace VM hooks; needs the debug embed tree -
+                        wasmplc-toolchain/tools/vm.sh); without, the ST
                         files' do, with iecf (wasmplc-toolchain/wasmplc-build/IECF.md).
   --source-map SOURCE_MAP
                         JSON, [[name, first line, line count], ...]: which

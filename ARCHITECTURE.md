@@ -6,7 +6,7 @@ browser and an engineering server run the same files.
 ## The whole toolchain
 
 **1. How it is built.** Each tool is built and tested alone by GitHub, and
-published as a release of its own, `<tool>-v<version>-wasm-build<n>`
+published as a pre-release of its own, `<tool>-v<version>-wasm-build<n>`
 (`RELEASES.md`).
 
 ```
@@ -41,9 +41,9 @@ published as a release of its own, `<tool>-v<version>-wasm-build<n>`
                               rust.pack (libraries)
 ```
 
-**2. From the tools to one toolchain.** The toolchain test and its release are
-not made yet: until then `build.sh` builds everything on one machine, into
-`dist/`.
+**2. From the tools to one toolchain.** `build.sh` downloads the tools' releases
+and compiles only this repository's own code: about two minutes. The set is
+released when the test has passed on all of it.
 
 ```
   iecf   micropython   wasm-opt   cc   wamrc   rustc       this repository's own
@@ -52,11 +52,14 @@ not made yet: until then `build.sh` builds everything on one machine, into
     |         |            |       |     |       |                   |
     +---------+------------+---+---+-----+-------+-------------------+
                                v
-                      the toolchain test
+                      build.sh, into dist/
+                               |
+                               v
+             the toolchain test (test/toolchain.sh)
              all tools together build and run programs
                                |
                                v
-                     one toolchain release
+             one toolchain release, toolchain-v<version>
                                |
                   +------------+------------+
                   v                         v
@@ -423,7 +426,8 @@ WebAssembly, so LLVM's own release is what to compare with.
 | `test/wasm-opt.mjs` | wasm-opt's tool test |
 | `test/llvm.mjs` | LLVM's tool test: a program links from the packed libraries, and runs |
 | `test/cc.mjs` | cc's tool test: the same bytes and the same errors as LLVM's own release |
-| `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
 | `test/rustc.mjs` | rustc's tool test: the same object as Rust's own release, linked by `cc` and run |
 | `test/wamrc.mjs` | wamrc's tool test: the same machine code as a Linux `wamrc` |
-| `tools/prebuild.mjs` | real programs build and run |
+| `test/toolchain.mjs` | the toolchain test: the released tools together build programs, the same in a page and on a server, that compute what they must |
+| `test/toolchain.sh` | that, `test/rustc.mjs`, and this repository's own tests with the released tools |
+| `tools/prebuild.mjs` | `objects.pack` is made by building programs, which run |

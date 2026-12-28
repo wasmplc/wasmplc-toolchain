@@ -141,7 +141,7 @@ jobs:
             echo "$release is published already"
             exit 0
           fi
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "iecf $VERSION for WebAssembly, build $BUILD" \
             --notes "The checker (iecf.wasm) and the compiler (iecf-cli.wasm, WASI) of [iecf $VERSION](https://github.com/wasmplc/iecf/releases/tag/v$VERSION), built by this repository." \
             release/*

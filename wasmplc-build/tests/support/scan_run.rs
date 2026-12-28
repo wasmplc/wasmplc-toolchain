@@ -389,9 +389,7 @@ pub fn debug_environment() -> Result<Vec<(String, String)>, String> {
                 .join("micropython_embed")
         });
     if !debug_embed.join("py").is_dir() {
-        return Err(
-            "debug embed tree not generated (make -C wasmplc-toolchain/wasmplc-build/mpy/debug MPY_DIR=...)".into(),
-        );
+        return Err("debug embed tree not generated (wasmplc-toolchain/tools/vm.sh)".into());
     }
     environment.push((
         "WASMPLC_MPY_EMBED_DEBUG_DIR".into(),

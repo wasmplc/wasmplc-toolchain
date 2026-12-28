@@ -5,7 +5,7 @@
 //
 // With SOURCE_DATE_EPOCH in `env` (seconds since 1970) the module carries
 // that time, and is byte for byte the one the native wasmplc-build makes of
-// the same files with the same SOURCE_DATE_EPOCH (test/program.mjs).
+// the same files with the same SOURCE_DATE_EPOCH (test/toolchain.mjs).
 //
 // With `tools.wamrc` it also makes the controller's own machine code of one:
 //   build(tools, fs, ["aot", "/work/p.wasm", "--aot-target", "esp32s3", "-o", "/work/p.aot"]);

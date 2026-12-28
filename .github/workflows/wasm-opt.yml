@@ -133,7 +133,7 @@ jobs:
             echo "$release is published already"
             exit 0
           fi
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "wasm-opt $VERSION for WebAssembly, build $BUILD" \
             --notes "wasm-opt of [Binaryen $VERSION](https://github.com/WebAssembly/binaryen/releases/tag/version_$VERSION) (wasm-opt.wasm, and wasm-opt-legacy.wasm for a browser without exnref; WASI), built by this repository." \
             release/*

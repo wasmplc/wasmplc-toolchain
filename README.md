@@ -116,7 +116,7 @@ runs; `mpy-cross` and `wasm-opt` have a `-legacy` file too, for a browser
 without it (Safari before 18.4).
 
 **A program is the native build's to the byte**, Structured Text and
-MicroPython (`test/program.mjs`), when both are given the same
+MicroPython (`test/toolchain.mjs`), when both are given the same
 `SOURCE_DATE_EPOCH`: the time a program says it was built is the one thing
 in it that is not the same for the same source. `build(..., { env: {
 SOURCE_DATE_EPOCH: "1767225600" } })` sets it.
@@ -148,17 +148,18 @@ with the `manifest.json`.
 ## Building
 
 ```sh
-./build.sh          # -> dist/<name>-<hash>.wasm|.pack, dist/manifest.json
-node test/run.mjs   # each checker against its native compiler
-node --experimental-wasm-exnref test/cc.mjs target/checkers/clang <LLVM's bin folder> \
-  wasmplc-build/mpy/micropython_embed target/release/wasmplc-wasm-tool
-                    # cc and its checker against LLVM's own release for Linux
-WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs target/checkers/build
-                    # whole programs against the native build's
+./build.sh            # -> dist/<name>-<hash>.wasm|.pack, dist/manifest.json
+test/toolchain.sh     # the toolchain test, of what is in dist/
 ```
 
-`build.sh` also runs `tools/prebuild.mjs`, which builds a Structured Text
-and a MicroPython program in Node and runs them.
+`build.sh` downloads the tools' releases (kept in `target/releases`), and
+compiles only this repository's own code: about two minutes, with rustup, a C
+compiler and Node 22. It compiles no tool. The toolchain test takes about seven
+(what it does: `RELEASES.md`).
+
+One tool is built by its own folder's script, as its workflow does it
+(`iecf/build.sh <dir>`, `clang/build.sh <dir>`, ...), and tested alone by its
+own test in `test/`.
 
 ### What is pinned, and where
 
@@ -169,7 +170,7 @@ and a MicroPython program in Node and runs them.
 | Binaryen's npm package, whose `wasm-opt` optimizes the files built here | `package.json`, `package-lock.json` |
 | wasi-sdk | `llvm/env.sh`, with its SHA-256 |
 
-`build.sh` fetches a submodule that is not there and refuses one at another
+A tool's script fetches a submodule that is not there and refuses one at another
 commit or with uncommitted changes (`tools/source.sh`); `UNPINNED=1` builds
 them as they are, for development. To move one: check the new commit out in
 `sources/<name>`, `git add` it, build and test. These move together, and the
@@ -188,14 +189,14 @@ for.
 `iecf/build.sh <dir>` builds all of iecf's part, the checker and the compiler, and needs nothing of the
 other tools.
 
-Needs rustup, make and a C compiler
+To build the tools takes rustup, make and a C compiler
 (MicroPython's generated headers), CMake and Ninja (LLVM), and Node 22
 with npm. `llvm/build.sh` downloads wasi-sdk (pinned) and
 keeps LLVM in `llvm/build`: `cc`, the C++ checker, `wamrc` and `rustc` all
 link from it. It is downloaded, this repository's own release of it
 (`llvm/get.sh`); `llvm/build.sh` compiles it, in an hour or more.
 
-The tests compare each checker with its native compiler: `iecf --version`
+The tools' tests compare each with its native compiler: `iecf --version`
 and iecf's protocol tests; the native mpy-cross at the same commit, error by
 error and line by line; LLVM's own clang and lld, byte by byte and error by
 error (`test/cc.mjs`); a Linux `wamrc` of
