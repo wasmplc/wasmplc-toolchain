@@ -1,13 +1,15 @@
 # LLVM's part (RELEASES.md): sources/llvm-project pointed at a tag of
-# WasmPLC's fork is built to WebAssembly, tested alone (the tool test), and
-# published here as the release llvm-v<version>-wasm-build<BUILD>, which cc,
+# WasmPLC's fork is built to WebAssembly, and for Linux to compare with, tested
+# alone (the tool test), and published here as the release llvm-v<version>-wasm-build<BUILD>, which cc,
 # the checker, wamrc and rustc link from. Nothing else starts it but this file
 # changing. A release that is there already is not published again. A pull
 # request builds and tests, and publishes nothing; merging it publishes. What
 # a run has built and tested is not compiled again: merging publishes the pull
 # request's files (tools/ci-built.sh).
 #
-# Its two builds (llvm/build.sh) are two jobs, side by side: hours each.
+# Its builds (llvm/build.sh) are jobs side by side, an archive each: "wasm",
+# "threads" and "linux". Only an archive the release has not is built: one added
+# to a release that is there leaves the others as they are.
 name: llvm
 
 on:
@@ -35,7 +37,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.release.outputs.version }}
-      built: ${{ steps.built.outputs.built }}
+      build: ${{ steps.built.outputs.build }}
+      publish: ${{ steps.built.outputs.publish }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -49,27 +52,39 @@ jobs:
           version="$(git ls-remote --tags "$url" 'llvmorg-*-wasmplc.*' | sed -n "s|^$commit\trefs/tags/llvmorg-\([0-9][0-9.]*-wasmplc\.[0-9]*\)\(\^{}\)\?$|\1|p" | head -1)"
           [ -n "$version" ] || { echo "$commit is no tag of WasmPLC's LLVM" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Is it published, or built, already?
+      - name: Which archives are published, or built, already?
         id: built
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
         run: |
-          built="$(tools/ci-built.sh llvm.yml "llvm-v$VERSION-wasm-build$BUILD" llvm-wasm \
-            sources/llvm-project llvm tools/wasi-sdk.sh tools/source.sh rust/llvm-config.sh js/src test/llvm.mjs test/llvm.cpp)"
-          case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
-          echo "built=$built" >> "$GITHUB_OUTPUT"
+          # build: the parts to compile, as JSON; publish: "<part>:<run that has it>", this run's where it is compiled
+          build=""
+          publish=""
+          for which in wasm threads linux; do
+            suffix="-$which"
+            [ "$which" != wasm ] || suffix=""
+            built="$(tools/ci-built.sh llvm.yml "llvm-v$VERSION-wasm-build$BUILD/llvm-$VERSION-wasm-build$BUILD$suffix.tar.gz" "llvm-$which" \
+              sources/llvm-project llvm tools/wasi-sdk.sh tools/source.sh rust/llvm-config.sh js/src test/llvm.mjs test/llvm.cpp)"
+            case "$built" in
+              published) echo "$which: published already" ;;
+              "") echo "$which: to be built"; build="$build,\"$which\""; publish="$publish $which:$GITHUB_RUN_ID" ;;
+              *) echo "$which: built by run $built"; publish="$publish $which:$built" ;;
+            esac
+          done
+          echo "build=[${build#,}]" >> "$GITHUB_OUTPUT"
+          echo "publish=${publish# }" >> "$GITHUB_OUTPUT"
 
   build-and-test:
     needs: release
-    if: needs.release.outputs.built == ''
+    if: needs.release.outputs.build != '[]'
     runs-on: ubuntu-24.04
     # (GitHub stops a job after six hours)
     timeout-minutes: 355
     strategy:
       fail-fast: false
       matrix:
-        which: [wasm, threads]
+        which: ${{ fromJSON(needs.release.outputs.build) }}
     env:
       VERSION: ${{ needs.release.outputs.version }}
       WHICH: ${{ matrix.which }}
@@ -97,7 +112,7 @@ jobs:
 
   publish:
     needs: [release, build-and-test]
-    if: ${{ !failure() && !cancelled() && needs.release.outputs.built != 'published' }}
+    if: ${{ !failure() && !cancelled() && needs.release.outputs.publish != '' }}
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -105,25 +120,33 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.release.outputs.version }}
+      PUBLISH: ${{ needs.release.outputs.publish }}
     steps:
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: llvm-*
-          path: release
-          merge-multiple: true
-          run-id: ${{ needs.release.outputs.built || github.run_id }}
-          github-token: ${{ github.token }}
-      - name: Their hashes
-        run: cd release && ls "llvm-$VERSION-wasm-build$BUILD.tar.gz" "llvm-$VERSION-wasm-build$BUILD-threads.tar.gz" && sha256sum -- *.tar.gz | tee SHA256SUMS
-      - name: The release, unless it is there
+      - name: The archives
+        run: |
+          mkdir release
+          for part in $PUBLISH; do
+            gh run download "${part#*:}" --repo "$GITHUB_REPOSITORY" --name "llvm-${part%%:*}" --dir release
+          done
+          ls -l release
+      - name: The release, or what it has not yet
         if: github.ref == 'refs/heads/main'
         run: |
           release="llvm-v$VERSION-wasm-build$BUILD"
+          cd release
           if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "$release is published already"
+            # The hashes there stay as they are, and the new ones are added.
+            gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output there
+            sha256sum -- *.tar.gz | sort -k2 -u - there > SHA256SUMS
+            rm there
+            cat SHA256SUMS
+            gh release upload "$release" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS
+            # (an archive that is there is refused, not replaced)
+            gh release upload "$release" --repo "$GITHUB_REPOSITORY" *.tar.gz
             exit 0
           fi
+          sha256sum -- *.tar.gz | tee SHA256SUMS
           gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "LLVM $VERSION for WebAssembly, build $BUILD" \
-            --notes "LLVM's, clang's and lld's libraries, built to WebAssembly (WASI) by this repository from [WasmPLC's fork](https://github.com/wasmplc/llvm-project/tree/llvmorg-$VERSION). For building this repository's compilers, not for using them." \
-            release/*
+            --notes "LLVM's, clang's and lld's libraries, built to WebAssembly (WASI) by this repository from [WasmPLC's fork](https://github.com/wasmplc/llvm-project/tree/llvmorg-$VERSION), and LLVM's for Linux, to compare with (-linux). For building this repository's compilers, not for using them." \
+            *

@@ -10,7 +10,7 @@
 
 Every compiler that needs LLVM links from one source, our fork of it. It is
 compiled twice: once for all of them, and once with threads, which `rustc`
-needs. Why a fork, and which version: `RELEASES.md`, "LLVM".
+needs. (And once for Linux, only for `wamrc`'s test.) Why a fork, and which version: `RELEASES.md`, "LLVM".
 
 Which parts need our fork of LLVM, and so wait for it:
 
@@ -175,17 +175,17 @@ command's calls of it: a larger file, slower, and a second way to do one thing.
                       +---------------+----------------+
                                       v
                                 llvm/build.sh
-                         over an hour, once a release
+                    three builds side by side, once a release
                                       |
-                +---------------------+---------------------+
-                v                                           v
-     archive 1: 149 libraries                 archive 2: 64 libraries,
-     clang   reads and checks C, C++          compiled with threads
-     lld     links WebAssembly                LLVM   code for WebAssembly
-     LLVM    code for WebAssembly, Xtensa,    and llvm-config, which names
-             ARM, AArch64, x86-64             the libraries to link
-                |                                           |
-                +---------------------+---------------------+
+          +---------------------------+---------------------------+
+          v                           v                           v
+  archive 1, WebAssembly     archive 2, WebAssembly       archive 3, Linux
+  clang, lld, and LLVM for   with threads                 (the system's compiler,
+  WebAssembly, Xtensa, ARM,  LLVM for WebAssembly,        not wasi-sdk)
+  AArch64, x86-64            and llvm-config              LLVM for Xtensa, ARM,
+          |                           |                   AArch64, x86-64
+          |                           |                           |
+          +---------------------------+---------------------------+
                                       v
                        the tool test (test/llvm.mjs)
             a small program is linked from each archive, and run
@@ -196,7 +196,8 @@ command's calls of it: a larger file, slower, and a second way to do one thing.
 ```
 
 They are libraries, not programs: only the builds here download them. What is
-linked from them is what a page and a server run:
+linked from the first two is what a page and a server run. The third is only
+for a test:
 
 ```
   archive 1  ---+--->  cc.wasm        compiles C and C++, and links
@@ -204,6 +205,8 @@ linked from them is what a page and a server run:
                 +--->  wamrc.wasm     .wasm to the controller's machine code
 
   archive 2  ------->  rustc.wasm     compiles Rust
+
+  archive 3  ------->  a Linux wamrc  what wamrc.wasm is to be the same as
 ```
 
 Each takes the archive it needs from the release (`llvm/get.sh`), or an LLVM

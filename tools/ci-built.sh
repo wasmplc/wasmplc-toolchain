@@ -7,8 +7,10 @@
 #                run's files are published
 #   nothing      no such run: compile and test
 #
-#   tools/ci-built.sh <workflow file> <release> <artifact> <path>...
+#   tools/ci-built.sh <workflow file> <release>[/<file>] <artifact> <path>...
 #
+# With a file, "published" is that the release has that file: a tool built in
+# parts, each a file (LLVM), has what is missing built and no more.
 # Such a run is a finished, successful one that still has its files (GitHub
 # keeps them 90 days), of a commit where each <path> (all that the tool is made
 # and tested from) and the workflow's BUILD are as they are in this one. Never
@@ -18,6 +20,8 @@
 set -e
 workflow=${1:?usage: tools/ci-built.sh <workflow file> <release> <artifact> <path>...}
 release=${2:?a release}
+file=
+case $release in */*) file=${release#*/} release=${release%%/*} ;; esac
 artifact=${3:?an artifact}
 shift 3
 cd "$(dirname "$0")/.."
@@ -27,9 +31,17 @@ ask() { # curl's options and an address
   if [ -n "$GH_TOKEN" ]; then curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$@"; else curl -sSL "$@"; fi
 }
 get() { ask -f "$1"; }
-answer=$(ask -o /dev/null -w '%{http_code}' "$repository/releases/tags/$release")
+said=$(mktemp)
+trap 'rm -f "$said"' EXIT
+answer=$(ask -o "$said" -w '%{http_code}' "$repository/releases/tags/$release")
 case $answer in
-  200) echo published; exit ;;
+  200)
+    if [ -z "$file" ] || node -e '
+      const [said, file] = process.argv.slice(1);
+      process.exit(JSON.parse(require("fs").readFileSync(said, "utf8")).assets.some((a) => a.name === file) ? 0 : 1);' "$said" "$file"; then
+      echo published
+      exit
+    fi ;;
   404) ;;
   *) echo "ci-built: GitHub answered $answer about $release" >&2; exit 1 ;;
 esac

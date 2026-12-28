@@ -3,14 +3,14 @@
 # there already, or this repository's release of it (RELEASES.md), downloaded.
 # Nothing is compiled: llvm/build.sh does that, for a release or a trial.
 #
-#   llvm/get.sh wasm|threads
+#   llvm/get.sh wasm|threads|linux
 #   llvm/get.sh --release      prints that release's name, downloading nothing
 set -e
-which=${1:?usage: llvm/get.sh wasm|threads|--release}
+which=${1:?usage: llvm/get.sh wasm|threads|linux|--release}
 TOOLCHAIN=$(cd "$(dirname "$0")/.." && pwd)
 . "$TOOLCHAIN/llvm/env.sh"
 if [ "$which" != --release ]; then
-  "$TOOLCHAIN/tools/wasi-sdk.sh" >/dev/null
+  [ "$which" = linux ] || "$TOOLCHAIN/tools/wasi-sdk.sh" >/dev/null
   [ ! -f "$LLVM/$which/build.ninja" ] && [ ! -f "$LLVM/manifest-$which.json" ] || exit 0
 fi
 

@@ -147,13 +147,20 @@ and then disagreed with the compiler.
    `llvmorg-<LLVM's version>-wasmplc.<n>`: `<n>` is 1 at a new LLVM, and one
    more when something of ours changes. `sources/llvm-project` is pointed at it.
 2. **The compiled release** saves the hours of compiling. It is for the builds
-   here: no server and no page is given it. It has two archives of libraries
+   here: no server and no page is given it. It has three archives of libraries
    and headers, which `llvm/unpack.sh` puts where `llvm/build.sh` would:
    - `llvm-<version>-wasm-build<n>.tar.gz`: clang, lld's WebAssembly linker,
      and LLVM for WebAssembly and the controllers' processors, for `cc`, the
      checker and `wamrc`;
    - `llvm-<version>-wasm-build<n>-threads.tar.gz`: LLVM with threads, for
-     `rustc`, and `llvm-config`, which its build asks for the libraries.
+     `rustc`, and `llvm-config`, which its build asks for the libraries;
+   - `llvm-<version>-wasm-build<n>-linux.tar.gz`: LLVM for Linux and the same
+     processors, for a Linux `wamrc`. Nobody else publishes a `wamrc` of our
+     forks, so `wamrc`'s tool test needs one of ours to compare with.
+
+   A new LLVM is built as all three, side by side, and published together. An
+   archive the release has not yet is built alone and added to it; the others
+   are not compiled again.
 
 A library cannot be compared with another program's output. LLVM's **tool
 test** links a small program with what was packed, unpacked in another folder,

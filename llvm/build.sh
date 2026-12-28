@@ -1,6 +1,6 @@
 #!/bin/sh
 # LLVM built to WebAssembly: one source, which cc, the C++ checker, wamrc
-# and rustc all link from.
+# and rustc all link from. And for Linux, for wamrc's test.
 #
 #   llvm/build.sh [wasm]     llvm/build/<revision>/wasm: clang, lld's
 #                            WebAssembly linker, and LLVM for WebAssembly
@@ -9,6 +9,10 @@
 #                            rustc links, for wasm32-wasip1-threads. rustc
 #                            starts threads itself, and code compiled without
 #                            them does not link into a shared memory
+#   llvm/build.sh linux      llvm/build/<revision>/linux: LLVM for this
+#                            machine and the processors wamrc makes code for,
+#                            from which a Linux wamrc links, to compare
+#                            wamrc.wasm with
 #
 # The source is WasmPLC's fork (sources/llvm-project, a pin
 # only: what is compiled of it is fetched here): a release of LLVM,
@@ -28,7 +32,8 @@ TOOLCHAIN=$(cd "$(dirname "$0")/.." && pwd)
 . "$TOOLCHAIN/llvm/env.sh"
 mkdir -p "$LLVM"
 
-"$TOOLCHAIN/tools/wasi-sdk.sh" >/dev/null
+case ${1:-wasm} in wasm | threads | linux) ;; *) echo "llvm/build: wasm, threads or linux, not $1" >&2; exit 1 ;; esac
+[ "$1" = linux ] || "$TOOLCHAIN/tools/wasi-sdk.sh" >/dev/null
 
 if [ ! -f "$LLVM/src/.fetched" ]; then
   rm -rf "$LLVM/src"
@@ -43,6 +48,24 @@ COMMON="-G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=MinSizeRel
   -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_DOCS=OFF
   -DCLANG_INCLUDE_DOCS=OFF -DCLANG_INCLUDE_TESTS=OFF
   -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_APPEND_VC_REV=OFF"
+
+# Every library of LLVM's but those of its own developer tools, and the
+# interpreter, which asks for signals WASI has not.
+libraries() { # folder
+  ninja -C "$1" -t targets all | sed -n 's|^lib/lib\(LLVM[A-Za-z0-9]*\)\.a:.*|\1|p' \
+    | grep -v '^LLVM\(Interpreter\|CFIVerify\|Diff\|Exegesis.*\|OptDriver\)$'
+}
+
+if [ "$1" = linux ]; then
+  # The processors of the build for WebAssembly below, but WebAssembly itself.
+  if [ ! -f "$LLVM/linux/build.ninja" ]; then
+    cmake -S "$LLVM/src/llvm" -B "$LLVM/linux" $COMMON "-DCMAKE_C_FLAGS=-ffile-prefix-map=$LLVM=/llvm" "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=$LLVM=/llvm" \
+      "-DLLVM_TARGETS_TO_BUILD=ARM;AArch64;X86" -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa -DLLVM_ENABLE_ASSERTIONS=OFF \
+      -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_LIBPFM=OFF -DLLVM_ENABLE_PLUGINS=OFF -DLLVM_INCLUDE_UTILS=OFF -DLLVM_BUILD_TOOLS=OFF >/dev/null
+  fi
+  ninja -C "$LLVM/linux" $(libraries "$LLVM/linux")
+  exit
+fi
 
 # For this machine: the table generators, and llvm-config, which rustc's
 # build asks for its libraries (rust/llvm-config.sh).
@@ -77,7 +100,6 @@ WASI="-DLLVM_NATIVE_TOOL_DIR=$LLVM/host/bin -DLLVM_TABLEGEN=$LLVM/host/bin/llvm-
   -DLLVM_ENABLE_PLUGINS=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBPFM=OFF
   -DLLVM_ENABLE_BACKTRACES=OFF -DLLVM_ENABLE_CRASH_OVERRIDES=OFF -DLLVM_ENABLE_UNWIND_TABLES=OFF"
 
-case ${1:-wasm} in wasm | threads) ;; *) echo "llvm/build: wasm or threads, not $1" >&2; exit 1 ;; esac
 if [ "$1" = threads ]; then
   if [ ! -f "$LLVM/threads/build.ninja" ]; then
     toolchain_file wasm32-wasip1-threads "-mcpu=lime1 -matomics -mbulk-memory -pthread" > "$LLVM/threads.cmake"
@@ -111,7 +133,4 @@ if [ ! -f "$LLVM/wasm/build.ninja" ]; then
     -DCLANG_BUILD_TOOLS=OFF -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
     -DCLANG_ENABLE_OBJC_REWRITER=OFF -DCLANG_PLUGIN_SUPPORT=OFF >/dev/null
 fi
-# Every library of LLVM's but those of its own developer tools, and the
-# interpreter, which asks for signals WASI has not.
-ninja -C "$LLVM/wasm" $CHECKER_LIBS clangCodeGen lldWasm lldCommon $(ninja -C "$LLVM/wasm" -t targets all \
-  | sed -n 's|^lib/lib\(LLVM[A-Za-z0-9]*\)\.a:.*|\1|p' | grep -v '^LLVM\(Interpreter\|CFIVerify\|Diff\|Exegesis.*\|OptDriver\)$')
+ninja -C "$LLVM/wasm" $CHECKER_LIBS clangCodeGen lldWasm lldCommon $(libraries "$LLVM/wasm")
