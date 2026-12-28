@@ -210,8 +210,8 @@ for a test:
 ```
 
 Each takes the archive it needs from the release (`llvm/get.sh`), or an LLVM
-that `llvm/build.sh` has compiled where it is built. `wamrc` and `rustc` have
-no workflow of their own yet.
+that `llvm/build.sh` has compiled where it is built. `rustc` has no
+workflow of its own yet.
 
 ## How cc's part is built
 
@@ -262,6 +262,33 @@ Our fork of LLVM differs from LLVM's release in what makes code for the ESP32
 and in what builds LLVM itself for WASI. Neither changes what is made for
 WebAssembly, so LLVM's own release is what to compare with.
 
+## How wamrc's part is built
+
+```
+   WasmPLC's WAMR (sources/wasm-micro-runtime) and LLVM's release here
+                 |                         |
+          with archive 1            with archive 3
+          (WebAssembly)                (Linux)
+                 |                         |
+                 v                         v
+          wamrc/build.sh            wamrc/linux.sh
+          then wasm-opt                    |
+                 |                         |
+                 v                         v
+            wamrc.wasm               a Linux wamrc
+                 |                 (for the test only)
+                 +------------+------------+
+                              v
+              the tool test (test/wamrc.mjs)
+     both compile the same programs: the same machine code
+     16 example programs   for the ESP32-S3, STM32F7 and Pico
+     2 large modules       for those, a PC and a Raspberry Pi
+                              |
+                 fails <------+------> passes
+                   |                     |
+           nothing published     release wamrc-v<version>-wasm-build<n>
+```
+
 ## What is checked
 
 | Check | Proves |
@@ -274,5 +301,5 @@ WebAssembly, so LLVM's own release is what to compare with.
 | `test/cc.mjs` | cc's tool test: the same bytes and the same errors as LLVM's own release |
 | `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
 | `test/rustc.mjs` | `rustc.wasm` gives the same object as the native rustc |
-| `test/aot.mjs` | an `.aot` is the native `wamrc`'s; needs a native `wamrc` |
+| `test/wamrc.mjs` | wamrc's tool test: the same machine code as a Linux `wamrc` |
 | `tools/prebuild.mjs` | real programs build and run |

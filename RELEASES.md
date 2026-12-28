@@ -4,8 +4,8 @@ Every compiler here is somebody's program built to WebAssembly: iecf's,
 MicroPython's, LLVM's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
-**Status: iecf's, MicroPython's, wasm-opt's, LLVM's and cc's parts have their
-workflows (`.github/workflows/`); `wamrc` and `rustc` do not yet.** Until they do, `build.sh` builds everything on
+**Status: iecf's, MicroPython's, wasm-opt's, LLVM's, cc's and wamrc's
+parts have their workflows (`.github/workflows/`); `rustc` does not yet.** Until they do, `build.sh` builds everything on
 one machine. The toolchain test waits for every tool to have a release here.
 
 ## The rule
@@ -182,7 +182,9 @@ one and sends it nothing.
 - **`cc` follows LLVM by itself.** A new LLVM is one pull request, `sources/llvm-project`
   pointed at the new tag. When merging it has published LLVM's release, that
   starts `cc`'s workflow, which links from the release, tests and publishes.
-  `wamrc` and `rustc` will do the same.
+  `wamrc`'s and `rustc`'s versions are WAMR's and Rust's, so a new LLVM makes
+  them another build of the same version: their workflow's `BUILD` is made one
+  more, in a pull request.
 - **Nothing is compiled twice.** A pull request's run builds and tests, and
   publishes nothing. Merging it publishes the files that run built, and
   compiles only what has changed since. When the release is there, nothing is done

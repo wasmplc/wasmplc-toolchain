@@ -1,0 +1,140 @@
+# wamrc's part (RELEASES.md): sources/wasm-micro-runtime pointed at a release of
+# WasmPLC's WAMR is built to WebAssembly, linked from this repository's release
+# of LLVM, tested alone (the tool test), and published here as the release
+# wamrc-v<version>-wasm-build<BUILD>. Nothing else starts it but this file
+# changing: at a new LLVM, BUILD is made one more. A release that is there
+# already is not published again. A pull request builds and tests, and publishes
+# nothing; merging it publishes. What a run has built and tested is not compiled
+# again: merging publishes the pull request's files (tools/ci-built.sh).
+name: wamrc
+
+on:
+  pull_request:
+    paths: [sources/wasm-micro-runtime, .github/workflows/wamrc.yml]
+  push:
+    branches: [main]
+    paths: [sources/wasm-micro-runtime, .github/workflows/wamrc.yml]
+
+permissions:
+  contents: read
+
+concurrency: wamrc-${{ github.ref }}
+
+env:
+  # Which build of this WAMR's wamrc it is: one more to publish the same again
+  # (wamrc/ or LLVM changed), 1 again at a new WAMR.
+  BUILD: 1
+  # A pull request's own commit, not GitHub's trial merge of it with main: the
+  # files are known by the commit they were built from.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      built: ${{ steps.built.outputs.built }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - name: sources/wasm-micro-runtime is a release of WasmPLC's WAMR
+        id: release
+        run: |
+          commit="$(tools/source.sh --pin wasm-micro-runtime)"
+          url="$(git config -f .gitmodules submodule.wasm-micro-runtime.url)"
+          version="$(git ls-remote --tags "$url" 'WAMR-*-wasmplc.*' | sed -n "s|^$commit\trefs/tags/WAMR-\([0-9][0-9.]*-wasmplc\.[0-9]*\)\(\^{}\)\?$|\1|p" | head -1)"
+          [ -n "$version" ] || { echo "$commit is no release of WasmPLC's WAMR" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Is it published, or built, already?
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          built="$(tools/ci-built.sh wamrc.yml "wamrc-v$VERSION-wasm-build$BUILD" wamrc \
+            sources/wasm-micro-runtime sources/llvm-project sources/iecf sources/micropython sources/binaryen wamrc llvm .gitmodules \
+            tools/wasi-sdk.sh tools/source.sh tools/get-release.sh tools/optimized.sh tools/wasm-opt-pinned.sh tools/wasm-features.sh tools/npm.sh \
+            tools/package-part.sh tools/licenses package.json package-lock.json js/src wasm-tool wasmplc-build modkit Cargo.lock rust-toolchain.toml \
+            test/wamrc.mjs test/features.sh)"
+          case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    needs: release
+    if: needs.release.outputs.built == ''
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The Rust of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Ninja
+        run: command -v ninja || { sudo apt-get update -q && sudo apt-get install -qy ninja-build; }
+
+      - name: The other tools, for the test
+        run: |
+          for tool in iecf micropython wasm-opt cc; do tools/get-release.sh "$tool" "$RUNNER_TEMP/tools"; done
+          tar xf "$RUNNER_TEMP/tools/micropython-vm.tar" -C "$RUNNER_TEMP/tools"
+      - name: A Linux wamrc, to compare with
+        run: tools/ci-run.sh wamrc/linux.sh "$RUNNER_TEMP/linux"
+
+      - name: Build
+        run: tools/ci-run.sh wamrc/build.sh "$RUNNER_TEMP/part/wamrc"
+      - name: Pack
+        run: tools/ci-run.sh tools/package-part.sh wamrc=wasm-micro-runtime "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP/part/wamrc/wamrc.wasm"
+      - name: wasmplc-build, and the server's runner
+        run: cargo build --locked --release -p wasmplc-toolchain --bin wasmplc-build -p wasmplc-wasm-tool --bin wasmplc-wasm-tool
+
+      - name: "Tool test: against the Linux wamrc"
+        run: |
+          tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/wamrc.mjs "$RUNNER_TEMP/part/wamrc/wamrc.wasm" \
+            "$RUNNER_TEMP/linux/wamrc" "$RUNNER_TEMP/tools" target/release
+      - name: "Tool test: nothing an older browser cannot read"
+        run: tools/ci-run.sh test/features.sh "$RUNNER_TEMP/part"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wamrc
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  publish:
+    needs: [release, build-and-test]
+    if: ${{ !failure() && !cancelled() && needs.release.outputs.built != 'published' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: wamrc
+          path: release
+          run-id: ${{ needs.release.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Their hashes
+        run: cd release && ls "wamrc-$VERSION-wasm-build$BUILD.tar.gz" && sha256sum --check SHA256SUMS
+      - name: The release, unless it is there
+        if: github.ref == 'refs/heads/main'
+        run: |
+          release="wamrc-v$VERSION-wasm-build$BUILD"
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$release is published already"
+            exit 0
+          fi
+          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "wamrc $VERSION for WebAssembly, build $BUILD" \
+            --notes "wamrc of [WasmPLC's WAMR $VERSION](https://github.com/wasmplc/wasm-micro-runtime/tree/WAMR-$VERSION), WAMR's ahead-of-time compiler: a .wasm program to a controller's own machine code (wamrc.wasm; WASI), built by this repository." \
+            release/*
