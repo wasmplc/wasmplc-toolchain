@@ -3,7 +3,9 @@
 # published here as the release wasm-opt-v<version>-wasm-build<BUILD>. Nothing
 # else starts it but this file changing. A release that is there already is not
 # published again. On another branch than main it builds and tests, and
-# publishes nothing: a new Binaryen can be tried there first.
+# publishes nothing: a new Binaryen can be tried there first. What a run has
+# built and tested is not compiled again: main publishes that run's files
+# (tools/ci-built.sh).
 name: wasm-opt
 
 on:
@@ -22,11 +24,40 @@ env:
   BUILD: 1
 
 jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      built: ${{ steps.built.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: sources/binaryen is a release of Binaryen
+        id: release
+        run: |
+          commit="$(tools/source.sh --pin binaryen)"
+          url="$(git config -f .gitmodules submodule.binaryen.url)"
+          version="$(git ls-remote --tags "$url" 'version_*' | sed -n "s|^$commit\trefs/tags/version_\([0-9][0-9a-z.]*\)\(\^{}\)\?$|\1|p" | head -1)"
+          [ -n "$version" ] || { echo "$commit is no release of Binaryen" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Is it built already?
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="$(tools/ci-built.sh wasm-opt.yml wasm-opt sources/binaryen sources/llvm-project wasm-opt llvm/env.sh tools/wasi-sdk.sh tools/source.sh \
+            tools/optimized.sh tools/wasm-opt-pinned.sh tools/wasm-features.sh tools/package-part.sh tools/licenses package.json package-lock.json js/src wasm-tool Cargo.lock rust-toolchain.toml test/wasm-opt.mjs)"
+          echo "built by run: ${run:-none}"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    outputs:
-      version: ${{ steps.release.outputs.version }}
+    needs: release
+    if: needs.release.outputs.built == ''
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -37,26 +68,19 @@ jobs:
       - name: Ninja
         run: command -v ninja || { sudo apt-get update -q && sudo apt-get install -qy ninja-build; }
 
-      - name: sources/binaryen is a release of Binaryen
-        id: release
+      - name: Binaryen's own release
         run: |
-          commit="$(tools/source.sh --pin binaryen)"
           url="$(git config -f .gitmodules submodule.binaryen.url)"
-          version="$(git ls-remote --tags "$url" 'version_*' | sed -n "s|^$commit\trefs/tags/version_\([0-9][0-9a-z.]*\)\(\^{}\)\?$|\1|p" | head -1)"
-          [ -n "$version" ] || { echo "$commit is no release of Binaryen" >&2; exit 1; }
           mkdir "$RUNNER_TEMP/native"
           cd "$RUNNER_TEMP/native"
-          file="binaryen-version_$version-x86_64-linux.tar.gz"
-          curl -sSfL --remote-name-all "$url/releases/download/version_$version/$file" "$url/releases/download/version_$version/$file.sha256"
+          file="binaryen-version_$VERSION-x86_64-linux.tar.gz"
+          curl -sSfL --remote-name-all "$url/releases/download/version_$VERSION/$file" "$url/releases/download/version_$VERSION/$file.sha256"
           sha256sum --check "$file.sha256"
           tar xzf "$file" --strip-components 1
-          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build
         run: tools/ci-run.sh wasm-opt/build.sh "$RUNNER_TEMP/wasm-opt"
       - name: Pack
-        env:
-          VERSION: ${{ steps.release.outputs.version }}
         run: tools/ci-run.sh tools/package-part.sh wasm-opt=binaryen "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/wasm-opt/*.wasm
       - name: The server's runner
         run: cargo build --locked --release -p wasmplc-wasm-tool
@@ -73,22 +97,27 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref == 'refs/heads/main'
-    needs: build-and-test
+    needs: [release, build-and-test]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.build-and-test.outputs.version }}
+      VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/download-artifact@v7
         with:
           name: wasm-opt
           path: release
+          run-id: ${{ needs.release.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Their hashes
+        run: cd release && ls "wasm-opt-$VERSION-wasm-build$BUILD.tar.gz" && sha256sum --check SHA256SUMS
       - name: The release, unless it is there
+        if: github.ref == 'refs/heads/main'
         run: |
-          (cd release && sha256sum --check SHA256SUMS)
           release="wasm-opt-v$VERSION-wasm-build$BUILD"
           if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "$release is published already"
