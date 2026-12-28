@@ -168,6 +168,49 @@ A page and a server run the same file. Until 2026-12-28 a page had Binaryen's
 JavaScript library instead, `binaryen.js`, and code here that made the
 command's calls of it: a larger file, slower, and a second way to do one thing.
 
+## How LLVM's part is built
+
+```
+      our LLVM fork (sources/llvm-project)          wasi-sdk
+      LLVM + Xtensa (ESP32) + the WASI patch   (clang + C++ library)
+                      |                                |
+                      +---------------+----------------+
+                                      v
+                                llvm/build.sh
+                         over an hour, once a release
+                                      |
+                +---------------------+---------------------+
+                v                                           v
+     archive 1: 149 libraries                 archive 2: 64 libraries,
+     clang   reads and checks C, C++          compiled with threads
+     lld     links WebAssembly                LLVM   code for WebAssembly
+     LLVM    code for WebAssembly, Xtensa,    and llvm-config, which names
+             ARM, AArch64, x86-64             the libraries to link
+                |                                           |
+                +---------------------+---------------------+
+                                      v
+                       the tool test (test/llvm.mjs)
+            a small program is linked from each archive, and run
+                                      |
+                         fails <------+------> passes
+                           |                     |
+                   nothing published     release llvm-v<version>-wasm-build<n>
+```
+
+They are libraries, not programs: only the builds here download them. What is
+linked from them is what a page and a server run:
+
+```
+  archive 1  ---+--->  cc.wasm        compiles C and C++, and links
+                +--->  checker.wasm   checks C++, and C when Aro goes
+                +--->  wamrc.wasm     .wasm to the controller's machine code
+
+  archive 2  ------->  rustc.wasm     compiles Rust
+```
+
+For now those four still link from an LLVM that `llvm/build.sh` compiles where
+they are built. Each takes the archives when it gets its own workflow.
+
 ## What is checked
 
 | Check | Proves |
@@ -176,6 +219,7 @@ command's calls of it: a larger file, slower, and a second way to do one thing.
 | `test/iecf.mjs`, `test/iecf-cli.mjs` | iecf's tool test: its checker, and its compiler against iecf's own release |
 | `test/micropython.mjs` | MicroPython's tool test, the VM with it |
 | `test/wasm-opt.mjs` | wasm-opt's tool test |
+| `test/llvm.mjs` | LLVM's tool test: a program links from the packed libraries, and runs |
 | `test/cc.mjs` | `cc.wasm` gives the same bytes as `zig cc` |
 | `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
 | `test/rustc.mjs` | `rustc.wasm` gives the same object as the native rustc |
