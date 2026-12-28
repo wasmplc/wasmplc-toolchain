@@ -9,21 +9,19 @@ build of Structured Text and MicroPython programs to WebAssembly.
 |---|---|---|---:|
 | Structured Text (and LD, FBD, SFC through it) | iecf's check (`iecf/`) | iecf, same version and commit | 1.9 MB |
 | MicroPython | MicroPython's own compiler, check only (`micropython/`) | MicroPython, same commit | 165 KB |
-| C | Aro, the C front end inside zig (`aro/`) | zig, same version | 1.6 MB |
-| C++ | clang's front end, at the LLVM release inside zig (`clang/`) | zig, same version | 23 MB (6.9 MB gzipped) |
+| C and C++ | clang's front end, of the same LLVM as `cc` (`clang/`) | `cc`, same commit | 23 MB (6.9 MB gzipped) |
 
 Each checker is a WebAssembly file that checks source and produces nothing
 else. iecf and MicroPython's are the compilers themselves, at a pinned
-commit. The C++ checker is zig's clang (LLVM 22.1.8, as in zig 0.17.1) with
-zig's own options for wasm32-wasi C++ (`-std=c++20`, no exceptions, no
-RTTI), less the code generator, so it reports zig's errors word for word.
-Aro is the one checker that is not the corresponding compiler: zig compiles
-C with clang, so on GCC and clang extensions the two can rarely disagree.
+commit. The C and C++ checker is `cc`'s clang less the code generator, with the
+options a build compiles with, so it reports the build's errors word for word:
+C for a program without a C library, and C++20 without exceptions or RTTI.
 
-The C++ checker carries a fixed set of standard headers
-(`clang/headers.txt`: `<array>`, `<cstdint>`, `<numeric>`, `<algorithm>`,
+It carries a fixed set of standard headers. For C, those that need no C
+library (`clang/headers-c.txt`: `<stdint.h>`, `<stdbool.h>`, `<limits.h>`,
+...). For C++ (`clang/headers.txt`: `<array>`, `<cstdint>`, `<numeric>`, `<algorithm>`,
 `<span>`, `<type_traits>`, `<cmath>`, `<limits>`, `<optional>`, `<utility>`,
-`<bit>`, `<cstring>`) and every header they pull in, 818 files served from
+`<bit>`, `<cstring>`) and every header they pull in, 819 files served from
 memory; any other standard header is "not found". A check takes about
 20 ms for a file without standard headers and under 2 s with them, almost
 all of it parsing libc++. `js/src/cpp.js` therefore keeps a preamble, as
@@ -41,15 +39,15 @@ on its line.
   With it the C it compiles beside a program, MicroPython's port (`mpy/`),
   the examples and `plctest.py`. Its own book: `wasmplc-build/README.md`,
   `IECF.md`, `PYTHON.md`, `MATIEC.md`, `WAMRC.md`.
-- **`modkit/`** - the module kit the build compiles with: the one way zig
-  is called (`wasm_cc`, which pins zig's version), a program's custom
+- **`modkit/`** - the module kit the build compiles with: the one way `cc`
+  is called (`wasm_cc`), a program's custom
   sections, the process-image layout, and the `libm` and `printf` a program
   without a C library links.
 - **`wasm-tool/`** - the runner of the compilers built to WebAssembly, for
-  a server: `zig`, `iecf`, `mpy-cross` and `wasm-opt` there are links to it.
+  a server: `cc`, `iecf`, `mpy-cross` and `wasm-opt` there are links to it.
 - **`llvm/`** - LLVM built to WebAssembly, once: what `clang/`, `wamrc/` and
   `rust/` link from.
-- **`iecf/`, `micropython/`, `aro/`, `clang/`, `wamrc/`, `rust/`** - each
+- **`iecf/`, `micropython/`, `clang/`, `wamrc/`, `rust/`** - each
   compiler built to WebAssembly; **`js/`** - what a browser loads them with.
 
 The first three were the engineering server's (`toolchain/`, `wasm-tool/`)
@@ -74,7 +72,7 @@ without running it:
 `identity.js` compares it with another toolchain's identity in the same
 form: they match when the compiler and version are the same, and the commit
 too when both have one (a short hash matches the full one). `commit` is
-left out where the compiler has no commit of its own (zig 0.17.1).
+left out where the compiler has no commit of its own.
 
 ## Cached in the browser
 
@@ -95,16 +93,15 @@ kept in memory:
 | `wasmplc-build` | wasmplc-build, for wasm32-wasip1 | 4.9 MB |
 | `iecf` | iecf's command-line compiler, for wasm32-wasip1 | 3.7 MB |
 | `mpy-cross` | MicroPython's compiler, whole (`micropython/build.sh`) | 330 KB |
-| `zig cc` | `clang/cc.wasm`: clang with the WebAssembly code generator, and lld's wasm linker | 43 MB (15.3 MB gzipped) |
+| `cc` | clang with the WebAssembly code generator, and lld's wasm linker (`clang/cc.cpp`) | 43 MB (15.3 MB gzipped) |
 | `wamrc` | WAMR's ahead-of-time compiler, `.wasm` to a controller's own machine code (`wamrc/build.sh`, on WasmPLC's fork of LLVM) | 38 MB (13 MB gzipped) |
 | `wasm-opt` | Binaryen's command, whole (`wasm-opt/build.sh`) | 7.6 MB (2.1 MB gzipped) |
 
-`cc.wasm` does not reimplement zig: for each call wasmplc-build makes
-(`clang/gen-cc.mjs`'s profiles, six), it runs the compile or link zig itself
-runs, taken from `zig cc -###`, with zig's headers and C runtime. One
-profile is C++ as `zig c++` compiles it for wasm32-wasi (`cc c++ ...`: no
-exceptions, no RTTI), with the C++ checker's standard headers. Objects
-and programs come out byte for byte as zig's (`test/cc.mjs`).
+`cc.wasm` is an ordinary clang: `cc -O2 main.c -o main.wasm`, for WASI unless
+`--target=` says otherwise, with the C and C++ libraries. clang's own driver
+reads the command line, and the compile and the link run in the same process.
+What it makes is what LLVM's own release of the version makes, byte for byte
+(`test/cc.mjs`). Until 2026-12-28 it was `zig cc`, with a table of the calls it knew.
 
 An `.aot` file made here is the native `wamrc`'s to the byte
 (`test/aot.mjs`). There is none for the target `host`: a browser has no such
@@ -113,7 +110,7 @@ machine.
 **An engineering server runs the same files** in Wasmtime, from the same
 folder: `dist/` is the one layout, and `wasm-tool/` finds each compiler by
 `manifest.json` as a browser does (`wasmplc-wasm-tool --unpack` lays out
-the `sysroot` pack beside itself, which `zig cc` reads as files). Everything
+the `sysroot` pack beside itself, which `cc` reads as files). Everything
 here that throws does so in Wasm 3.0's form (`exnref`), the only one Wasmtime
 runs; `mpy-cross` and `wasm-opt` have a `-legacy` file too, for a browser
 without it (Safari before 18.4).
@@ -129,16 +126,15 @@ WebAssembly exceptions, as wasmplc-build builds every program with Python
 tasks, and optimized by Binaryen's `-Os`. The exceptions are in Wasm 3.0's
 form (`try_table`, `exnref`) by default since 2026-12-22, and in the legacy
 form (`try`, `delegate`) for a project that says `"exceptions": "legacy"`
-or is built with `--exceptions legacy`: `cc.wasm` has a compile profile for
-each. Node 22 runs Wasm 3.0 exceptions only with
+or is built with `--exceptions legacy`. Node 22 runs Wasm 3.0 exceptions only with
 `--experimental-wasm-exnref` (Node 24 without), so the tests that run a
 program pass it. A page needs `wasm-opt` only for a program with Python tasks
 or a debug build.
 
 Three packs hold the files the tools read (`tools/pack.mjs`):
 
-- `sysroot`: zig's portable C headers, the C++ checker's standard headers
-  and the C runtime zig links (`/zig`)
+- `sysroot`: clang's headers, the C library, and the C++ headers the checker
+  has (`/cc`; `clang/sysroot.mjs`)
 - `sources`: the C wasmplc-build compiles beside a program, with the
   embedded MicroPython (`/src`)
 - `objects`: the MicroPython VM and libm, compiled (`tools/prebuild.mjs`
@@ -154,8 +150,9 @@ with the `manifest.json`.
 ```sh
 ./build.sh          # -> dist/<name>-<hash>.wasm|.pack, dist/manifest.json
 node test/run.mjs   # each checker against its native compiler
-ZIG=... node --experimental-wasm-exnref test/cc.mjs target/checkers/cpp/cc.wasm target/checkers/cpp/rt
-                    # cc.wasm against zig cc
+node --experimental-wasm-exnref test/cc.mjs target/checkers/clang <LLVM's bin folder> \
+  wasmplc-build/mpy/micropython_embed target/release/wasmplc-wasm-tool
+                    # cc and its checker against LLVM's own release for Linux
 WASMPLC_BUILD=<native wasmplc-build> node test/program.mjs target/checkers/build
                     # whole programs against the native build's
 ```
@@ -170,7 +167,6 @@ and a MicroPython program in Node and runs them.
 | the compilers' sources: iecf, MicroPython, Binaryen, Rust, WasmPLC's forks of WAMR and LLVM | git submodules, `sources/` |
 | Rust, the compiler of everything here | `rust-toolchain.toml` |
 | Binaryen's npm package, whose `wasm-opt` optimizes the files built here | `package.json`, `package-lock.json` |
-| zig | `modkit/src/wasm_cc.rs`, `ZIG_VERSION`; `ZIG` is its path (default `../wasmplc-server/dist/zig-<version>-host`) |
 | wasi-sdk | `llvm/env.sh`, with its SHA-256 |
 
 `build.sh` fetches a submodule that is not there and refuses one at another
@@ -196,13 +192,13 @@ Needs rustup, make and a C compiler
 (MicroPython's generated headers), CMake and Ninja (LLVM), and Node 22
 with npm. `llvm/build.sh` downloads wasi-sdk (pinned) and
 keeps LLVM in `llvm/build`: `cc`, the C++ checker, `wamrc` and `rustc` all
-link from it. The first run compiles it, which takes an hour or more; later
-ones only link.
+link from it. It is downloaded, this repository's own release of it
+(`llvm/get.sh`); `llvm/build.sh` compiles it, in an hour or more.
 
 The tests compare each checker with its native compiler: `iecf --version`
 and iecf's protocol tests; the native mpy-cross at the same commit, error by
-error and line by line; zig's version, and `zig cc` on the programs Aro
-accepts; `zig c++` on the same C++ programs, error by error; the native `wamrc` at
+error and line by line; LLVM's own clang and lld, byte by byte and error by
+error (`test/cc.mjs`); the native `wamrc` at
 the same commit, file by file (`test/aot.mjs`).
 
 How each tool is built, tested and released - one rule for all of them - is
@@ -211,12 +207,13 @@ in [RELEASES.md](RELEASES.md).
 ## How a tool is released
 
 Each tool has a workflow of its own in `.github/workflows/`: `iecf`,
-`micropython`, `wasm-opt` and `llvm` so far. GitHub builds, tests and publishes
+`micropython`, `wasm-opt`, `llvm` and `cc` so far. GitHub builds, tests and publishes
 it. No file built on a person's computer is released.
 
 What starts it is a commit that points the tool's submodule in `sources/` at
 another release, or that changes the tool's workflow file. Other commits start
-nothing. The first job then asks what is left to do (`tools/ci-built.sh`):
+nothing. (`cc` is linked from LLVM's release, so that release being published
+starts it.) The first job then asks what is left to do (`tools/ci-built.sh`):
 
 ```
   a pull request is opened, changed, or merged into main
@@ -254,7 +251,8 @@ published: after the merge they are compiled here.
 "The same" is every source, script and test the tool is made with: the workflow
 lists them.
 
-To release, open a pull request with one of these, and merge it when it passes:
+To release, make a branch named after the change (`micropython-1.30.0`), open a
+pull request with one of these, merge it when it passes, and delete the branch:
 
 - **a new version of a tool**: point its submodule at the release, and set
   `BUILD` in its workflow to 1;

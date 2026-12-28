@@ -6,8 +6,8 @@
 #                             wasmplc-build, cc, iecf, mpy-cross (and
 #                             mpy-cross-legacy, for a browser without exnref),
 #                             wasm-opt (and wasm-opt-legacy), and the
-#                             files they read - sysroot (zig's headers and C
-#                             runtime), sources (the C a build compiles
+#                             files they read - sysroot (cc's headers and
+#                             libraries), sources (the C a build compiles
 #                             beside a program), objects (the Python VM and
 #                             libm, compiled: tools/prebuild.mjs)
 #   dist/<name>-<hash>.wasm|.pack  rustc for the browser (rust/build.sh):
@@ -27,7 +27,6 @@
 # 2026-12-27: three scripts, three manifests, and a package that built and
 # tested other files than these.
 #
-#   ZIG         the pinned zig (default: wasmplc-server's dist/zig-<version>-host)
 # The compilers' sources are the submodules in sources/, fetched when they are
 # not there; each must be at its pinned commit with nothing uncommitted.
 # UNPINNED=1 builds from them as they are (for development: a dist/ to publish
@@ -40,27 +39,20 @@ export UNPINNED
 # All of them now, so a build does not stop for one after an hour.
 for name in iecf micropython rust binaryen wasm-micro-runtime; do tools/source.sh "$name" >/dev/null; done
 BINARYEN_VERSION=$(sed -n 's/^project(binaryen .*VERSION \([0-9]*\)).*/\1/p' sources/binaryen/CMakeLists.txt)
-# zig's version is the module kit's (modkit/src/wasm_cc.rs).
-ZIG_VERSION=$(node tools/zig-version.mjs)
-ZIG=${ZIG:-$(cd .. && pwd)/wasmplc-server/dist/zig-$ZIG_VERSION-host/ziglang/zig}
-export ZIG
-
-[ "$("$ZIG" version)" = "$ZIG_VERSION" ] || { echo "zig: $ZIG is $("$ZIG" version), modkit/src/wasm_cc.rs pins $ZIG_VERSION"; exit 1; }
 
 B=$HERE/target/checkers
 rm -rf "$B" dist && mkdir -p "$B/iecf" dist
 
 iecf/build.sh "$B/iecf"
 micropython/build.sh "$B/micropython"
-aro/build.sh "$B/c"
-clang/build.sh "$B/cpp"
+clang/build.sh "$B/clang"
 wasm-opt/build.sh "$B/wasm-opt"
 # Nothing built asks a browser for more than it was compiled for (test/features.sh).
 test/features.sh "$B"
 
 echo '{"checkers":{' > "$B/manifest.json"
 sep=""
-for name in iecf micropython c cpp; do
+for name in iecf micropython clang; do
   node tools/identity.mjs "$B/$name/checker.wasm" "$B/$name/identity.json" "$B/$name/stamped.wasm"
   sha=$(sha256sum "$B/$name/stamped.wasm" | cut -d' ' -f1)
   file=$name-$(echo "$sha" | cut -c1-12).wasm
@@ -84,9 +76,8 @@ CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$(tools/no-paths.sh)" \
   cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
 cp "target/wasm32-wasip1/release/wasmplc-build.wasm" "$T/"
 cp "$B/iecf/iecf-cli.wasm" "$T/iecf.wasm"
-cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/cpp/cc.wasm" \
+cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/clang/cc.wasm" "$B/clang/sysroot.pack" \
   "$B/wasm-opt/wasm-opt.wasm" "$B/wasm-opt/wasm-opt-legacy.wasm" "$T/"
-node tools/pack.mjs "$T/sysroot.pack" --sysroot "$(dirname "$ZIG")/lib" "$B/cpp/rt" clang/build/gen/headers.inc
 node tools/pack.mjs "$T/sources.pack" --sources "$HERE"
 # Wasm 3.0 exceptions (exnref) in Node 22 are behind a flag; Node 24 has them.
 node --experimental-wasm-exnref tools/prebuild.mjs "$T"
@@ -105,7 +96,7 @@ done
 # rustc and the Rust libraries (rust/build.sh), then rustc compiling a
 # program with exactly the libraries shipped, linked by cc.wasm and run.
 rust/build.sh "$B/rust"
-RUST_PACK="$B/rust/rust.pack" CC_WASM="$B/cpp/cc.wasm" node test/rustc.mjs "$B/rust/rustc.wasm" \
+RUST_PACK="$B/rust/rust.pack" CC_WASM="$B/clang/cc.wasm" node test/rustc.mjs "$B/rust/rustc.wasm" \
   "$(rustc --print sysroot)"
 : > "$B/rust-files"
 for f in rustc.wasm rust.pack; do
@@ -127,7 +118,7 @@ node --input-type=module -e "
   };
   const files = list('$B/build-files');
   const rust = list('$B/rust-files');
-  m.build = { files, identity: { cc: { compiler: 'zig', version: '$ZIG_VERSION' }, compiler: m.checkers.iecf.identity,
+  m.build = { files, identity: { cc: m.checkers.clang.identity, compiler: m.checkers.iecf.identity,
     micropython: '$(tools/source.sh --pin micropython)', binaryen: '$BINARYEN_VERSION',
     wamrc: JSON.parse(readFileSync('$B/wamrc/identity.json', 'utf8')), 'wasmplc-toolchain': '$(git -C "$HERE" rev-parse HEAD)' } };
   m.rust = { files: rust, identity: { compiler: 'rustc', version: '$(rustc -V | cut -d' ' -f2)', commit: '$(tools/source.sh --pin rust | cut -c1-12)' } };

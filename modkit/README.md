@@ -8,11 +8,10 @@ with it while the toolchain's tests run on the Linux runtime.
 It is the Rust crate `wasmplc-modkit` (library `wasmplc_modkit`), a cargo
 workspace of its own. Each module's doc lists its API:
 
-- `src/wasm_cc.rs` - the one C compiler: zig's clang at the version
-  `ZIG_VERSION` pins (DEVELOPMENT.md, "Why zig, pinned"), and where that
-  zig is found (`WASMPLC_ZIG`, beside the toolchain's binary, a `ziglang`
-  wheel, PATH). Scripts read the pin from its
-  `pub const ZIG_VERSION: &str = "...";` line.
+- `src/wasm_cc.rs` - the one C compiler, `cc` (clang of WasmPLC's LLVM, built
+  to WebAssembly), and where it is found: `WASMPLC_CC`, else `cc` beside the
+  running program. `ZIG_VERSION` there is only wasmplc-core's, whose scripts
+  read it from its `pub const ZIG_VERSION: &str = "...";` line.
 - `src/wasm_sections.rs` - reading and writing a module's custom sections
   (`wasmplc-core/spec/abi.md` §4).
 - `src/gen_layout.rs` - the process-image layout a program's I/O map gives.
@@ -32,10 +31,6 @@ Checks, in this directory:
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test
-
-The zig tests need the pinned zig: set `WASMPLC_ZIG` to it, or activate a
-virtualenv with `ziglang==<pin>`; without one they fail and say what to
-install.
 
 Until 2026-12-17 the kit was Python (`wasm_cc.py`, `wasm_sections.py`,
 `gen_layout.py`); this crate is their port, and they are gone. A

@@ -1,5 +1,5 @@
 // A program built in the browser: wasmplc-build itself, built for WASI, on
-// a file system in memory, running the tools it calls - zig cc, iecf,
+// a file system in memory, running the tools it calls - cc, iecf,
 // mpy-cross, wasm-opt - as their WebAssembly builds on the same files.
 // wasmplc-build asks for each tool through the `wasmplc_host` import.
 //
@@ -13,14 +13,13 @@
 // "host": there is no such machine in a browser.
 //
 //   const fs = newFs();          // the toolchain's files, then the program's
-//   addTree(fs, "zig/lib", files) ...
+//   addPack(fs, sysroot) ...
 //   const { code, stdout, stderr } = build(tools, fs, ["st", "/work/p.st", "-o", "/work/p.wasm", ...]);
 //   fs.files.get("work/p.wasm")
 //
 // The layout it expects (each tool reads its files at these paths):
-//   /zig/lib/...                  zig's headers (gen-cc.mjs's cc reads them)
-//   /zig/rt/...                   the C runtime zig links (gen-cc.mjs's rt/)
-//   /bin/zig, iecf, mpy-cross, wasm-opt   empty: wasmplc-build checks its
+//   /cc/...                       cc's headers and libraries (clang/cc.cpp)
+//   /bin/cc, iecf, mpy-cross, wasm-opt   empty: wasmplc-build checks its
 //                                 tools are there (the host runs them)
 //   /src/wasmplc-toolchain/wasmplc-build the C the build compiles beside a program
 //   /src/wasmplc-toolchain/modkit      its libm and printf
@@ -28,13 +27,10 @@ import { newFs, runWasi } from "./wasi.js";
 
 export { newFs };
 
-/** zig's version, as `zig version` says it: the version the cc tool is of. */
-const ZIG_VERSION = "0.17.1";
-
 /**
  * @typedef {{ build: WebAssembly.Module, cc: WebAssembly.Module, iecf: WebAssembly.Module,
  *   mpyCross?: WebAssembly.Module, wasmOpt?: WebAssembly.Module, wamrc?: WebAssembly.Module }} Tools
- *   wasmplc-build, the browser's zig cc (clang/cc.wasm), iecf's compiler,
+ *   wasmplc-build, the C compiler (clang/cc.wasm), iecf's compiler,
  *   for Python programs mpy-cross, and for them and debug builds wasm-opt
  *   (each has a -legacy file for a browser without exnref); wamrc for .aot
  *   files
@@ -88,7 +84,7 @@ export function addPack(fs, bytes) {
  */
 export function build(tools, fs, args, { env = {}, log, onOutput } = {}) {
   const enc = new TextEncoder();
-  addTree(fs, "bin", { zig: "", iecf: "", "mpy-cross": "", "wasm-opt": "", wamrc: "" });
+  addTree(fs, "bin", { cc: "", iecf: "", "mpy-cross": "", "wasm-opt": "", wamrc: "" });
 
   // One program run for wasmplc-build: its answer, as process.rs reads it.
   const run = (request) => {
@@ -100,8 +96,7 @@ export function build(tools, fs, args, { env = {}, log, onOutput } = {}) {
       const r = runWasi(module, argv, {}, { fs, root: true, name, env });
       return { code: r.code, stdout: r.stdout, stderr: r.stderr };
     };
-    if (name === "zig" && rest[0] === "version") return { code: 0, stdout: `${ZIG_VERSION}\n`, stderr: "" };
-    if (name === "zig" && rest[0] === "cc") return tool(tools.cc, rest.slice(1));
+    if (name === "cc") return tool(tools.cc, rest);
     if (name === "iecf") return tool(tools.iecf, rest);
     if (name === "mpy-cross" && tools.mpyCross) return tool(tools.mpyCross, rest);
     if (name === "wamrc" && tools.wamrc) return tool(tools.wamrc, rest);
@@ -132,7 +127,7 @@ export function build(tools, fs, args, { env = {}, log, onOutput } = {}) {
       HOME: "/home",
       XDG_CACHE_HOME: "/cache",
       TMPDIR: "/tmp",
-      WASMPLC_ZIG: "/bin/zig",
+      WASMPLC_CC: "/bin/cc",
       WASMPLC_IECF_BIN: "/bin/iecf",
       WASMPLC_MPY_CROSS: "/bin/mpy-cross",
       WASMPLC_WASM_OPT: "/bin/wasm-opt",

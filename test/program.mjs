@@ -6,7 +6,7 @@
 //     <dir>: build.sh's target/checkers/build - wasmplc-build, cc, iecf,
 //     mpy-cross and wasm-opt .wasm, sysroot.pack, sources.pack
 //
-// The native build takes its tools from its own variables (WASMPLC_ZIG,
+// The native build takes its tools from its own variables (WASMPLC_CC,
 // WASMPLC_IECF_BIN, WASMPLC_MPY_CROSS or _MPY_DIR, WASMPLC_WASM_OPT), each
 // at the pinned version, and must be of the same commit as the .wasm.
 import { execFileSync } from "node:child_process";

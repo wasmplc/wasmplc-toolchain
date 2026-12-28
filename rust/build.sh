@@ -2,7 +2,7 @@
 # rustc for wasm32-wasip1-threads, with LLVM's WebAssembly code generator,
 # and the Rust libraries a program for wasm32-unknown-unknown links:
 #
-# 1. LLVM for wasm32-wasip1-threads (llvm/build.sh threads): the libraries
+# 1. LLVM for wasm32-wasip1-threads (llvm/get.sh threads): the libraries
 #    rustc_llvm links, with threads;
 # 2. the Rust libraries a program links (core, compiler_builtins), built from
 #    the installed Rust's own sources with the features of a program's C;
@@ -37,11 +37,11 @@ RUSTC=$(rustup which rustc) || { echo "rust: no Rust of rust-toolchain.toml's re
 export RUSTC_BOOTSTRAP=1
 
 # 1. LLVM, with threads, on which rustc runs its code generation.
-"$TOOLCHAIN/llvm/build.sh" threads
+"$TOOLCHAIN/llvm/get.sh" threads
 
 # 2. The libraries a no_std program links, from the installed Rust's sources
 #    (rust-src): the WebAssembly features of the C a program is built from
-#    (clang/gen-cc.mjs's FEATURES), not LLVM's generic CPU, which adds
+#    (wasmplc-build's WASM_FEATURES), not LLVM's generic CPU, which adds
 #    reference-types - so not the ones rustup has ready.
 #    Built afresh, a minute: cargo keeps those of other options beside them,
 #    and rustc refuses two libraries of one name.

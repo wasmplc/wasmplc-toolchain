@@ -29,7 +29,7 @@ function updateUsed(change) {
 /**
  * The checker's file, from the cache when it is there, else downloaded
  * and kept. Hand it to WebAssembly.compileStreaming.
- * @param {string} name the file's name without its hash: a checker ("iecf", "micropython", "c") or another file ("build/cc")
+ * @param {string} name the file's name without its hash: a checker ("iecf", "micropython", "clang") or another file ("build/cc")
  * @param {string} url its file, named `<name>-<hash>.wasm`
  */
 export async function cachedResponse(name, url) {

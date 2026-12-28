@@ -318,7 +318,10 @@ fn test_the_rp2040_target_leaves_nothing_to_libgcc() {
         "llvm.cttz.i32",
         "llvm.cttz.i64",
     ] {
-        assert!(intrinsics.split([',', '=']).any(|n| n.trim() == name), "{name}");
+        assert!(
+            intrinsics.split([',', '=']).any(|n| n.trim() == name),
+            "{name}"
+        );
     }
 }
 
@@ -692,7 +695,7 @@ fn test_a_target_that_runs_in_place_names_only_one_that_does() {
 // ---- test_aot_sections.py: the real wamrc ----
 
 /// A real wasm module carrying one of each wasmplc section, built with the
-/// zig every module is built with.
+/// cc every module is built with.
 fn module_with_sections(dir: &Path) -> PathBuf {
     let source = dir.join("base.c");
     let base = dir.join("base.wasm");
@@ -701,8 +704,8 @@ fn module_with_sections(dir: &Path) -> PathBuf {
         "int counter;\n__attribute__((export_name(\"scan\"))) void scan(void) { counter += 1; }\n",
     )
     .unwrap();
-    let compiler =
-        wasmplc_modkit::wasm_cc::zig_cc("wasm32-freestanding").expect("zig, as the build needs it");
+    let compiler = wasmplc_modkit::wasm_cc::command(wasmplc_modkit::wasm_cc::Target::Freestanding)
+        .expect("cc, as the build needs it");
     let status = std::process::Command::new(&compiler[0])
         .args(&compiler[1..])
         .args(["-O2", "-nostdlib", "-Wl,--no-entry", "-o"])

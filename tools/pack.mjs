@@ -4,13 +4,13 @@
 //   the files' bytes, one after another, in the index's order
 //
 //   node tools/pack.mjs <out.pack> <dir in the pack>=<directory on disk> ...
-//   node tools/pack.mjs <out.pack> --sysroot <zig lib dir> <rt dir> [<headers.inc>]
+//   node tools/pack.mjs <out.pack> --sysroot <clang/sysroot.mjs's folder> <headers.inc>
 //   node tools/pack.mjs <out.pack> --sources <this repository>
 //
-// --sysroot: zig's portable C headers (none for another processor) and its
-// C runtime, at /zig/lib and /zig/rt; with headers.inc (clang/gen.mjs: the
-// C++ checker's standard headers and all they include), those too, so C++
-// compiles with exactly the headers the checker knows. --sources: the C wasmplc-build
+// --sysroot: cc's headers and libraries, at /cc, with the C++ headers of
+// headers.inc (clang/gen.mjs: the checker's standard headers and all they
+// include), so C++ compiles with exactly the headers the checker knows.
+// --sources: the C wasmplc-build
 // compiles beside a program, at /src/wasmplc-toolchain/wasmplc-build and
 // /src/wasmplc-toolchain/modkit, the Python debugger's own tree too.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, realpathSync } from "node:fs";
@@ -27,7 +27,7 @@ export function pack(files) {
 }
 
 // Every file under dir, keyed under prefix; skip(relative path) leaves one out.
-function tree(dir, prefix, skip = () => false, into = {}, rel = "") {
+export function tree(dir, prefix, skip = () => false, into = {}, rel = "") {
   for (const name of readdirSync(dir).sort()) {
     const r = rel ? `${rel}/${name}` : name;
     if (skip(r)) continue;
@@ -38,22 +38,15 @@ function tree(dir, prefix, skip = () => false, into = {}, rel = "") {
   return into;
 }
 
-// clang's headers for one processor or another, and for GPUs and OpenMP:
-// a WebAssembly build includes none of them.
-const FOREIGN = /intrin|avx|sse|amx|arm|altivec|htm|hexagon|riscv|sifive|msa|lasx|lsx|loongson|s390|vec|mma|x86|cet|cldemote|keylocker|ppc|cuda|hip|opencl|openmp|nvptx|spir|cpuid|mm3dnow|mm_malloc|amo\.h|ptrauth|module\.modulemap|^llvm_libc/;
-
-function sysroot(zigLib, rt, headersInc) {
-  const cxx = {};
-  if (headersInc)
-    for (const [, path] of readFileSync(headersInc, "utf8").matchAll(/^\s*\{"\/zig\/lib\/([^"]+)"/gm))
-      cxx[`zig/lib/${path}`] = readFileSync(join(zigLib, path));
-  return {
-    ...cxx,
-    ...tree(join(zigLib, "include"), "zig/lib/include", (r) => r.includes("/") ? true : FOREIGN.test(r)),
-    ...tree(join(zigLib, "libc/include/wasm-wasi-musl"), "zig/lib/libc/include/wasm-wasi-musl"),
-    ...tree(join(zigLib, "libc/include/generic-musl"), "zig/lib/libc/include/generic-musl"),
-    ...tree(rt, "zig/rt"),
-  };
+// cc's folder (clang/sysroot.mjs). Of libc++'s headers, only those the C++
+// checker has: a build takes what the checker accepts, and no more is
+// downloaded. libc++ itself and its headers whole are of cc's release.
+function sysroot(dir, headersInc) {
+  const kept = new Set([...readFileSync(headersInc, "utf8").matchAll(/^\s*\{"\/([^"]+)"/gm)].map(([, path]) => path));
+  const cxx = "cc/sysroot/include/c++/";
+  return Object.fromEntries(
+    Object.entries(tree(dir, "cc", (r) => /(^|\/)lib(c\+\+|c\+\+abi)\.a$/.test(r))).filter(([path]) => !path.startsWith(cxx) || kept.has(path)),
+  );
 }
 
 // The MicroPython trees a build compiles are made, not kept in git (`make -C
@@ -88,7 +81,7 @@ function sources(repo) {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [out, ...rest] = process.argv.slice(2);
   let files;
-  if (rest[0] === "--sysroot") files = sysroot(rest[1], rest[2], rest[3]);
+  if (rest[0] === "--sysroot") files = sysroot(rest[1], rest[2]);
   else if (rest[0] === "--sources") files = sources(rest[1]);
   else {
     files = {};

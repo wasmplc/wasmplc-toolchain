@@ -4,12 +4,11 @@
 //! ```text
 //! bin/wasmplc-build
 //! bin/wasmplc-wasm-tool
-//! bin/zig, iecf, mpy-cross, wasm-opt   links to wasmplc-wasm-tool
-//! toolchain/manifest.json              which file is which compiler, and
-//!                                      which zig cc is the clang of
+//! bin/cc, iecf, mpy-cross, wasm-opt   links to wasmplc-wasm-tool
+//! toolchain/manifest.json              which file is which compiler
 //! toolchain/cc-<hash>.wasm, ...        the compilers, named by content
-//! toolchain/sysroot-<hash>.pack        zig's headers and C runtime
-//! toolchain/sysroot-<hash>/zig/        the same, unpacked (`--unpack`)
+//! toolchain/sysroot-<hash>.pack        cc's headers and libraries
+//! toolchain/sysroot-<hash>/cc/         the same, unpacked (`--unpack`)
 //! ```
 //!
 //! `toolchain/` is the wasmplc-toolchain repository's `dist/` as it is: the
@@ -20,26 +19,16 @@ use std::path::{Path, PathBuf};
 
 /// (the name it is started by, its name in the manifest's `build.files`).
 const COMPILERS: [(&str, &str); 4] = [
-    ("zig", "cc"),
+    ("cc", "cc"),
     ("iecf", "iecf"),
     ("mpy-cross", "mpy-cross"),
     ("wasm-opt", "wasm-opt"),
 ];
 
 pub struct Compiler {
-    name: &'static str,
     pub wasm: PathBuf,
     /// (where it reads it, the folder here).
     pub folders: Vec<(&'static str, PathBuf)>,
-    /// What `zig version` says: the zig `cc` is the clang of.
-    zig_version: Option<String>,
-}
-
-/// What a call of a compiler comes to.
-pub enum Asked<'a> {
-    /// An answer this gives in its place.
-    Says(String),
-    Runs(&'a [String]),
 }
 
 /// The compiler this was started as, or none: started as itself.
@@ -61,17 +50,10 @@ pub fn compiler(program: &str) -> Result<Option<Compiler>, String> {
     let manifest = manifest(&folder)?;
     let wasm = folder.join(file_of(&manifest, &folder, key)?);
     let folders = match name {
-        "zig" => vec![("/zig", unpacked(&folder, &manifest)?.join("zig"))],
+        "cc" => vec![("/cc", unpacked(&folder, &manifest)?.join("cc"))],
         _ => Vec::new(),
     };
-    Ok(Some(Compiler {
-        name,
-        wasm,
-        folders,
-        zig_version: manifest["build"]["identity"]["cc"]["version"]
-            .as_str()
-            .map(str::to_owned),
-    }))
+    Ok(Some(Compiler { wasm, folders }))
 }
 
 fn manifest(folder: &Path) -> Result<serde_json::Value, String> {
@@ -109,7 +91,7 @@ pub fn unpacked_path(pack: &Path) -> PathBuf {
     pack.with_extension("")
 }
 
-/// zig's headers and C runtime, unpacked. Not unpacked here: a build may
+/// cc's headers and libraries, unpacked. Not unpacked here: a build may
 /// write nothing beside its compilers.
 fn unpacked(folder: &Path, manifest: &serde_json::Value) -> Result<PathBuf, String> {
     let pack = folder.join(file_of(manifest, folder, "sysroot")?);
@@ -160,27 +142,6 @@ fn found(program: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?)
         .map(|folder| folder.join(program))
         .find(|path| path.is_file())
-}
-
-impl Compiler {
-    /// `cc` is the part of zig a build uses, `zig cc`; which zig's it is,
-    /// the manifest says.
-    pub fn asked<'a>(&self, arguments: &'a [String]) -> Result<Asked<'a>, String> {
-        if self.name != "zig" {
-            return Ok(Asked::Runs(arguments));
-        }
-        match arguments.split_first() {
-            Some((command, rest)) if command == "cc" => Ok(Asked::Runs(rest)),
-            Some((command, [])) if command == "version" => self.zig_version().map(Asked::Says),
-            _ => Err("zig in WebAssembly is `zig cc` and `zig version` alone".to_owned()),
-        }
-    }
-
-    fn zig_version(&self) -> Result<String, String> {
-        self.zig_version
-            .clone()
-            .ok_or_else(|| "the toolchain's manifest names no version of cc".to_owned())
-    }
 }
 
 /// The files of a pack's index, from `bytes` in its order, under `folder`.

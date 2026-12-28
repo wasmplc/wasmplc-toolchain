@@ -1,7 +1,7 @@
 # toolchain/ - compilation pipeline glue
 
 The matiec→wasm pipeline: located-variable accessor generation binding
-compiled logic to the process-image layout, the zig cc wasm32 invocation,
+compiled logic to the process-image layout, the C compile to WebAssembly,
 custom-section injection (`wasmplc.identity` / `wasmplc.symbols`), and an
 optional `wamrc` AOT step. **Real matiec integration is wired in and
 verified** - see "The matiec spike" below - it's just never *installed*
@@ -33,7 +33,7 @@ command itself); the module kit it builds with is wasmplc-core's
     cargo test -p wasmplc-toolchain                    # every test
     cargo test -p wasmplc-toolchain --test pipeline    # one file of tests/
 
-The tests build real modules, so they need the pinned zig (below), and
+The tests build real modules, so they need `cc` (below), and
 run on each IEC compiler installed (`WASMPLC_IECF_BIN`,
 `WASMPLC_MATIEC_DIR`; a test skips, saying so, without one) and on the
 real scan engine (`wasmplc-runtime-linux/build.sh`). `plctest.py`, the
@@ -49,7 +49,7 @@ here; `tests/test_plctest.py` tests it (pytest).
 run by hand.
 
 ```
-ST source ──► IEC compiler ──► C ──► zig's clang ──► .wasm ──► wamrc ──► .aot
+ST source ──► IEC compiler ──► C ──►  cc (clang) ──► .wasm ──► wamrc ──► .aot
              iecf (default)         wasm32, every                 (optional:
              or matiec              C file at once                --aot)
 ```
@@ -63,7 +63,7 @@ ST source ──► IEC compiler ──► C ──► zig's clang ──► .wa
    I/O mapping (`--io-map`, `io_map.json`), the global variables
    (`--globals`, `globals.gvl`), and Python tasks (`--py`), which run on
    MicroPython.
-3. **C to WebAssembly**: zig's clang compiles every C file for `wasm32`,
+3. **C to WebAssembly**: `cc` (clang) compiles every C file for `wasm32`,
    in parallel, and links them into one module that follows the ABI
    (`wasmplc-core/spec/abi.md`), so every runtime loads it the same way.
 4. **Custom sections** go into the `.wasm`: the symbol table (each
@@ -158,7 +158,7 @@ runner) - see `tests/support/mod.rs`.
    (hand-written, shaped          │ │
     like matiec output)           │ │
                                    ▼ ▼
-                         zig cc --target=wasm32 ──▶ plain .wasm
+                             cc --target=wasm32 ──▶ plain .wasm
                                                           │
         ── OR ──                          wasm_sections.rs┤
                                                            ▼
@@ -221,7 +221,7 @@ one that came out of hand-written ST.
 ```
 ST  ──────────────────────────────┐
 IL  ──────────────────────────────┤
-SFC ─→ textual SFC (matiec's own) ─┤→ iec2c → C → bridges → zig cc wasm32 → sections
+SFC ─→ textual SFC (matiec's own) ─┤→ iec2c → C → bridges → cc → wasm32 → sections
 FBD ─→ plain ST (calls + assigns) ─┤
 LD  ─→ plain ST (same generator)  ─┘
 PY  ─→ mpy-cross bytecode + the MicroPython VM, compiled INTO the same
@@ -319,7 +319,7 @@ Applies to every language above, in this order:
    **before** the C compile since wasmplc-1: that one algorithm decides
    the bit-packed image shape, and the glue needs its sizes to build the
    PI array.
-5. `zig cc --target=wasm32-freestanding`: `matiec_glue.c` + the four bridges +
+5. `cc --target=wasm32-unknown-unknown -ffreestanding`: `matiec_glue.c` + the four bridges +
    `Config*.c`/`Res*.c` - **not** `POUS.c`, which matiec `#include`s
    inline (that is why its functions are `static`; compiling it again
    standalone is wrong, not merely redundant).
@@ -350,9 +350,9 @@ process-image bindings, RETAIN key API and Workbench surface
 ## The compilers in WebAssembly - the files the browser runs
 
 One toolchain everywhere (florin, 2026-12-23): the browser builds programs
-with zig's clang, iecf, mpy-cross, wasm-opt and wamrc built to WebAssembly
+with clang, iecf, mpy-cross, wasm-opt and wamrc built to WebAssembly
 (the wasmplc-toolchain repository), and a server can run the same
-files, in Wasmtime. Nothing in this crate knows of it: `bin/zig`,
+files, in Wasmtime. Nothing in this crate knows of it: `bin/cc`,
 `bin/iecf`, `bin/mpy-cross` and `bin/wasm-opt` beside `wasmplc-build` are
 then links to `wasmplc-wasm-tool`, which runs the file of that name in
 `wasm/` next to `bin/` (`wasm-tool/src/named.rs`). Each run is a process of
@@ -366,10 +366,8 @@ for a controller reached through a server is that server's to compile (spec/API.
 a wamrc call therefore belongs in this crate, where both take it from:
 `server/src/native_code.rs` runs wamrc itself and must run it alike.
 
-`cc.wasm` is the part of zig the builds here use, one ready command for
-each way they call `zig cc`. **A new flag on a `zig cc` call needs a new
-profile there** (its `clang/gen-cc.mjs`): it refuses a call it does not
-know, by name.
+`cc.wasm` is an ordinary clang (`clang/cc.cpp`): a new flag on a `cc` call here
+needs nothing changed there.
 
 ## Python tasks - `--py` (spec/languages.md §4)
 
@@ -420,7 +418,7 @@ build, not the device), generates `py_bridge.c` (VM init, per-task scan
 bodies entered through `wasmplc_drive`, PYTHON.md §2a - the watchdog/attribution
 markers, fault-to-trap) plus the `io` binding table from the same
 symbol pass that writes `wasmplc.symbols`, compiles everything -
-matiec's output included - with zig's wasm32-wasi target and
+matiec's output included - for wasm32-wasip1 and
 MicroPython's setjmp/longjmp as wasm exceptions, and optimizes the whole
 program with Binaryen's wasm-opt. Python rides matiec's own
 tick: its tasks are declared to matiec as programless TASKs, so the
@@ -443,8 +441,7 @@ git checkout v1.29.0 && make -C mpy-cross          # the bytecode freezer
 cd <wasmplc> && make -C wasmplc-toolchain/wasmplc-build/mpy MPY_DIR=/path/to/micropython
                                                    # the embed C tree, generated
                                                    # with wasmplc-toolchain/wasmplc-build/mpy's config
-pip install ziglang==0.17.1                         # wasm32-wasi compiler: zig at the pin
-                                                   # (or WASMPLC_ZIG naming a zig 0.17.1)
+export WASMPLC_CC=/path/to/cc                       # the C compiler (below)
 npm install binaryen                               # wasm-opt
 ```
 
@@ -497,7 +494,7 @@ a throwaway tempdir on every request, so incrementality (the headline
 feature) can never apply, a per-build configure step would be pure
 overhead on Pi-class hardware, and cmake would become a *runtime*
 dependency of the engineering server's build service (which otherwise needs only
-the pinned zig, beside its `wasmplc-build`). scan_engine is the opposite case on
+`cc`, beside its `wasmplc-build`). scan_engine is the opposite case on
 every count - hence CMake there.
 
 ```bash
@@ -510,14 +507,14 @@ wasmplc-build st examples/demo_switch.st -o /tmp/demo.wasm \
     --name demo-switch --version 0.1.0
 ```
 
-Both build with the one wasm32 C compiler every WasmPLC build uses: zig's
-clang, at the version `modkit/src/wasm_cc.rs` pins (`ZIG_VERSION`; DEVELOPMENT.md
-"Why zig, pinned"), found as wasm_cc.rs says: `WASMPLC_ZIG`, else a `zig`
-beside `wasmplc-build` (where the server's package ships it), else a
-`ziglang` wheel of that version in an active virtualenv or the user's or
-the system's Python (`pip install ziglang==` that version; the wheel's zig
-runs without the Python), else `zig` on PATH - another version is refused
-by name. `--aot` additionally runs `wamrc` if it's on
+Both build with the one wasm32 C compiler every WasmPLC build uses: `cc`, clang
+of WasmPLC's LLVM, built to WebAssembly and run by `wasmplc-wasm-tool`. It is
+`WASMPLC_CC`, else a `cc` beside `wasmplc-build` (where the server's package
+ships it); any other compiler is refused by name (`modkit/src/wasm_cc.rs`).
+To have one, link the name `cc` to the runner, in a `bin/` beside a
+`toolchain/` that is this repository's `dist/`, and unpack its `sysroot` pack
+once (`wasmplc-wasm-tool --unpack`; `wasm-tool/src/named.rs`).
+`--aot` additionally runs `wamrc` if it's on
 `PATH` (not bundled - building it from source links LLVM and is genuinely
 slow, see `wasmplc-server/benchmarks/phase0/README.md`'s AOT section).
 

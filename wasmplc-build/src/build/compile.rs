@@ -1,4 +1,4 @@
-//! C to wasm32: every C file of a module compiled by zig's clang, in
+//! C to wasm32: every C file of a module compiled by `cc` (wasm_cc), in
 //! parallel, and linked (build.py's `compile_wasm` and what it uses).
 
 use std::collections::{BTreeMap, HashSet};
@@ -9,20 +9,19 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use sha2::{Digest, Sha256};
 use wasmplc_modkit::python_text::str_repr;
-use wasmplc_modkit::wasm_cc;
+use wasmplc_modkit::wasm_cc::{self, Target};
 
 use super::python_behaviour::{print_flush, return_code, run_checked, universal_newlines, Exit};
 
-/// zig's clang for a module with no imports, at the pinned version
-/// (wasm_cc; DEVELOPMENT.md "Why zig, pinned").
+/// `cc` for a module with no imports (wasm_cc).
 pub fn find_wasm_compiler() -> Result<Vec<OsString>, Exit> {
-    wasm_cc::zig_cc("wasm32-freestanding").map_err(|e| Exit::message(format!("wasmplc-build: {e}")))
+    wasm_cc::command(Target::Freestanding).map_err(|e| Exit::message(format!("wasmplc-build: {e}")))
 }
 
-/// The Python path compiles everything wasm32-wasi: MicroPython needs
-/// real libc headers (string/stdio/alloca), which zig ships.
+/// The Python path compiles everything for WASI: MicroPython needs real libc
+/// headers (string/stdio/alloca).
 pub fn find_wasi_compiler() -> Result<Vec<OsString>, Exit> {
-    wasm_cc::zig_cc("wasm32-wasi").map_err(|e| Exit::message(format!("wasmplc-build: {e}")))
+    wasm_cc::command(Target::Wasi).map_err(|e| Exit::message(format!("wasmplc-build: {e}")))
 }
 
 /// The wasm features a program module may use, NAMED from the MVP up
@@ -38,8 +37,7 @@ pub fn find_wasi_compiler() -> Result<Vec<OsString>, Exit> {
 /// reference types is not enabled in this build", on the first program
 /// with a function pointer in it - musl's printf, behind every
 /// *_TO_STRING (bench, 2026-10-04). C never uses a reference type, so
-/// nothing is lost. Subtracting them did not work on zig 0.16 (it still
-/// padded the index); naming what is wanted does.
+/// nothing is lost.
 pub const WASM_FEATURES: [&str; 5] = [
     "bulk-memory",
     "sign-ext",
@@ -48,11 +46,11 @@ pub const WASM_FEATURES: [&str; 5] = [
     "multivalue",
 ];
 
-/// WASM_FEATURES in zig's spelling: `-mcpu=mvp+a+b`, underscores for
-/// hyphens.
+/// WASM_FEATURES as clang is given them: the MVP, and each by its name.
 pub fn wasm_feature_flags() -> Vec<String> {
-    let features: Vec<String> = WASM_FEATURES.iter().map(|f| f.replace('-', "_")).collect();
-    vec![format!("-mcpu=mvp+{}", features.join("+"))]
+    std::iter::once("-mcpu=mvp".to_owned())
+        .chain(WASM_FEATURES.iter().map(|f| format!("-m{f}")))
+        .collect()
 }
 
 /// How many C compilers one build runs at once: `WASMPLC_COMPILE_JOBS`,
@@ -200,8 +198,12 @@ fn object_key(
         digest.update(bytes);
         digest.update(b"\0");
     };
-    part(wasm_cc::ZIG_VERSION.as_bytes());
-    for c in compiler {
+    // Which compiler, not where it is: a kept object is the same on a server
+    // and in a browser.
+    if let Ok(cc) = wasm_cc::cc() {
+        part(cc.commit.as_bytes());
+    }
+    for c in &compiler[1..] {
         part(c.as_encoded_bytes());
     }
     for f in cflags.iter().chain(own) {
@@ -300,8 +302,8 @@ pub const HEAP_BOUNDS_EXPORTS: &[&str] = &["-Wl,--export=__heap_base", "-Wl,--ex
 /// files get their small <math.h>, <string.h>, ... without every other
 /// file seeing them.
 ///
-/// wasi=true is the Python-task mode (spec/languages.md §4): zig's
-/// wasm32-wasi target, -Os (the size the mixed-module bench measured),
+/// wasi=true is the Python-task mode (spec/languages.md §4):
+/// wasm32-wasip1, -Os (the size the mixed-module bench measured),
 /// -g for the name section (the VM's hot functions are found by NAME,
 /// hot_funcs.rs), a reactor exec model with libc, and the wasm stack
 /// `wasi_stack` names. The default mode is
@@ -351,14 +353,16 @@ pub fn compile_wasm(
     }
 
     let cflags: Vec<String> = if options.wasi {
-        let mut flags: Vec<String> = ["-Os", "-g", "-DNDEBUG"]
+        let mut flags: Vec<String> = ["-Os", "-g", "-DNDEBUG", "-fvisibility=hidden"]
             .iter()
             .map(|s| (*s).to_owned())
             .collect();
         flags.extend(options.extra_cflags.iter().cloned());
         flags
     } else {
-        let mut flags = vec!["-O2".to_owned()];
+        let mut flags = ["-O2", "-DNDEBUG", "-fvisibility=hidden"]
+            .map(str::to_owned)
+            .to_vec();
         flags.extend(wasm_feature_flags());
         flags
     };
@@ -367,7 +371,12 @@ pub fn compile_wasm(
     // Pi-class hardware (tens of seconds), and clang is silent unless it has
     // a diagnostic. Without this the Workbench's streamed Build tab sits
     // blank for the whole compile.
-    let label = format!("zig cc {}", wasm_cc::ZIG_VERSION);
+    let label = format!(
+        "clang {}",
+        wasm_cc::cc()
+            .map(|cc| cc.version.as_str())
+            .unwrap_or_default()
+    );
     let reusable: HashSet<&PathBuf> = options.reusable_sources.iter().collect();
     let kept_dir = if reusable.is_empty() {
         None
@@ -592,6 +601,7 @@ pub fn compile_wasm(
             "-mexec-model=reactor",
             "-Wl,--no-entry",
             "-Wl,--export-dynamic",
+            "-Wl,--stack-first",
         ]
         .iter()
         .map(|s| (*s).to_owned())
@@ -605,10 +615,14 @@ pub fn compile_wasm(
         let mut flags = wasm_feature_flags();
         flags.push("-nostdlib".into());
         flags.push("-Wl,--no-entry".into());
+        flags.push("-Wl,--stack-first".into());
         if !options.keep_names {
             flags.push("-Wl,--strip-all".into());
         }
-        flags.push(format!("-Wl,-z,stack-size={}", options.stack.unwrap_or(32768)));
+        flags.push(format!(
+            "-Wl,-z,stack-size={}",
+            options.stack.unwrap_or(32768)
+        ));
         flags.extend(HEAP_BOUNDS_EXPORTS.iter().map(|s| (*s).to_owned()));
         flags
     };
@@ -625,10 +639,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn feature_flags_are_zig_s_spelling() {
+    fn feature_flags_name_each_feature() {
         assert_eq!(
             wasm_feature_flags(),
-            vec!["-mcpu=mvp+bulk_memory+sign_ext+mutable_globals+nontrapping_fptoint+multivalue"]
+            vec![
+                "-mcpu=mvp",
+                "-mbulk-memory",
+                "-msign-ext",
+                "-mmutable-globals",
+                "-mnontrapping-fptoint",
+                "-mmultivalue"
+            ]
         );
     }
 }

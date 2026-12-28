@@ -1,11 +1,11 @@
 # Releases: the rule for every tool
 
 Every compiler here is somebody's program built to WebAssembly: iecf's,
-MicroPython's, zig's clang, Binaryen's, Rust's, WAMR's. All of them are
+MicroPython's, LLVM's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
-**Status: iecf's, MicroPython's and wasm-opt's parts have their workflows
-(`.github/workflows/`), and the other tools do not yet.** Until they do, `build.sh` builds everything on
+**Status: iecf's, MicroPython's, wasm-opt's, LLVM's and cc's parts have their
+workflows (`.github/workflows/`); `wamrc` and `rustc` do not yet.** Until they do, `build.sh` builds everything on
 one machine. The toolchain test waits for every tool to have a release here.
 
 ## The rule
@@ -78,9 +78,6 @@ has it.
 | `wamrc` | WasmPLC's WAMR fork |
 | `rustc`: the compiler and the libraries | Rust |
 
-`cc`'s row is what it will be at its first release; "LLVM" below says what
-it is today.
-
 `wasmplc-build`, the module kit, the runner and `js/` are this repository's
 own code, not a tool built from another's release: the toolchain test is their test.
 
@@ -96,33 +93,12 @@ new one when it is built again.
 
 ## LLVM: WasmPLC's fork is the base
 
-Decided 2026-12-27, and not built yet (`TODO.md`, "`cc` without zig").
-
-Today zig stands above it. `cc` was made to be `zig cc`, byte for byte, so it
-has zig's headers, C library and options, and the fork must be the LLVM that
-is inside the pinned zig:
-
-```
-                    zig 0.17.1
-                        |
-        picks the LLVM version, gives headers + C library
-                        |
-                        v
-                 our LLVM fork            also zig's: the C checker (Aro),
-                        |                 core's screen code
-        +---------------+---------------+
-        v               v               v
- cc + C++ checker     wamrc           rustc
-```
-
-Before `cc` is first released:
-
 ```
  standard LLVM + Espressif's ESP32-S3 + our fixes
                         |
                         v
                  our LLVM fork                    wasi-sdk
-             (built once for all)               (C library)
+             (built once for all)         (C library, C++ library)
                         |                            |
         +---------------+---------------+            |
         v               v               v            |
@@ -132,21 +108,27 @@ Before `cc` is first released:
  on their own:  iecf <- Rust    wasm-opt <- Binaryen    micropython <- wasi-sdk
 ```
 
-- **The fork picks the LLVM version**, not zig. It moves when Espressif's part
+Until 2026-12-28 zig stood above it: `cc` was made to be `zig cc`, byte for
+byte, with zig's headers, C library and options, and the fork had to be the LLVM
+inside the pinned zig. C had a checker of its own then, zig's (Aro), which now
+and then disagreed with the compiler.
+
+- **The fork picks the LLVM version.** It moves when Espressif's part
   is there for the new version.
 - **It stays on LLVM 22.1.8 for the first releases** (decided 2026-12-28), and
   moves to 23 when Espressif does. LLVM is at 23.1.8 and Rust 1.99.1 uses 23,
   but Espressif's newest is for 22 (`esp-22.1.4_20260825`): 58,000 lines in 70
   files, not to be ported here and then replaced by theirs. Only `wamrc` needs
-  that part, but a second LLVM for the others is not worth keeping. And until
-  `cc` drops zig, the version is zig's, 22.1.8.
+  that part, but a second LLVM for the others is not worth keeping.
 - **A person moves it**: puts the changes on the new LLVM, resolves the
   conflicts in git, tries it on an ESP32-S3, and tags it. No script patches
   LLVM as it is built: all that differs from LLVM's release is commits of the
   fork.
 - **LLVM is built once** and released; `cc`, `wamrc` and `rustc` link from
   that release.
-- **`cc`'s tool test** is against the same fork built for Linux, not zig.
+- **`cc`'s tool test** is against LLVM's own release of the same version for
+  Linux. For WebAssembly the fork changes nothing, so both must give the same
+  bytes, and no second LLVM is built to compare with.
 
 ### The two releases of LLVM
 
@@ -183,10 +165,17 @@ makes machine code for each processor. What is made of LLVM is compared in
 
 One way for every tool, WasmPLC's own and another project's alike: the tool's
 submodule in `sources/` is pointed at the release, and that change starts the
-tool's workflow. (zig's version, while zig is used, is no submodule but
-`modkit/src/wasm_cc.rs`'s.) The tool's own repository knows nothing of this
+tool's workflow. The tool's own repository knows nothing of this
 one and sends it nothing.
 
+- **One change is one branch and one pull request.** The branch is named after
+  the change (`llvm-23.1.8`, `cc-without-zig`), lives as long as its pull
+  request, and is deleted when that is merged. No tool has a branch of its own
+  that stays: `main` is the only one that does.
+- **`cc` follows LLVM by itself.** A new LLVM is one pull request, `sources/llvm-project`
+  pointed at the new tag. When merging it has published LLVM's release, that
+  starts `cc`'s workflow, which links from the release, tests and publishes.
+  `wamrc` and `rustc` will do the same.
 - **Nothing is compiled twice.** A pull request's run builds and tests, and
   publishes nothing. Merging it publishes the files that run built, and
   compiles only what has changed since. When the release is there, nothing is done

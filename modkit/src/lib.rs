@@ -1,8 +1,7 @@
 //! The module kit: what every wasm module WasmPLC runs is built with
 //! (README.md).
 //!
-//! - [`wasm_cc`] - the one C compiler: zig's clang at the version
-//!   [`wasm_cc::ZIG_VERSION`] pins.
+//! - [`wasm_cc`] - the one C compiler: `cc`, clang of WasmPLC's LLVM.
 //! - [`wasm_sections`] - reading and writing a module's custom sections
 //!   (spec/abi.md §4).
 //! - [`gen_layout`] - the process-image layout a program's I/O map gives.

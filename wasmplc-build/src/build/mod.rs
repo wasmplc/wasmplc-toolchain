@@ -809,12 +809,9 @@ fn checker_identities(compiler: &Compiler) -> Map<String, Value> {
             languages.insert("python".into(), identity("micropython", number, commit));
         }
     }
-    // C: the zig the build compiles with (its checker is Aro, inside it).
-    if let Some(version) = wasm_cc::zig_binary()
-        .ok()
-        .and_then(|zig| said(&zig.to_string_lossy(), &["version"]))
-    {
-        languages.insert("c".into(), identity("zig", &version, None));
+    // C: the clang the build compiles with, whose checker is the same.
+    if let Ok(cc) = wasm_cc::cc() {
+        languages.insert("c".into(), identity("clang", &cc.version, Some(&cc.commit)));
     }
     languages
 }
@@ -1821,7 +1818,10 @@ fn cmd_st(args: &Args) -> Result<(), Exit> {
     compiler_identity.insert("version".into(), Value::from(compiler.version()));
     let mut toolchain = Map::new();
     toolchain.insert("compiler".into(), Value::Object(compiler_identity));
-    toolchain.insert("cc".into(), wasm_cc::identity());
+    toolchain.insert(
+        "cc".into(),
+        wasm_cc::identity().map_err(|e| Exit::message(format!("wasmplc-build: {e}")))?,
+    );
     let mut identity = Map::new();
     // wasmplc-2: the bit-packed, address-derived process image of
     // wasmplc-1 (wasmplc-core/spec/abi.md §2a), with the values as IEC has them

@@ -10,7 +10,7 @@
 // browser is given), or without it from that sysroot, and the program's
 // object must be the same bytes as that native rustc's. With CC_WASM (clang/cc.wasm), the program
 // is linked in WebAssembly too - C glue exporting its function, both through
-// cc's wasm32-freestanding compile and link - and run; with WASM_LD, linked
+// cc - and run; with WASM_LD, linked
 // by it and run.
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -50,7 +50,7 @@ function unpack(bytes) {
 }
 const sysroot = process.env.RUST_PACK ? unpack(readFileSync(process.env.RUST_PACK)) : tree(libs, `lib/rustlib/${target}`);
 // for WebAssembly, the features the Rust libraries and a program's C are
-// built with (rust/build.sh, clang/gen-cc.mjs)
+// built with (rust/build.sh, wasmplc-build's WASM_FEATURES)
 const CPU = target === "wasm32-unknown-unknown"
   ? ["-Ctarget-cpu=mvp", "-Ctarget-feature=+bulk-memory,+sign-ext,+mutable-globals,+nontrapping-fptoint,+multivalue"]
   : [];
@@ -109,10 +109,10 @@ if (lib) {
 
   if (process.env.CC_WASM) {
     const cc = new WebAssembly.Module(readFileSync(process.env.CC_WASM));
-    const FEATURES = "-mcpu=mvp+bulk_memory+sign_ext+mutable_globals+nontrapping_fptoint+multivalue";
+    const FREE = ["--target=wasm32-unknown-unknown", "-ffreestanding", "-mcpu=mvp", "-mbulk-memory", "-msign-ext", "-mmutable-globals", "-mnontrapping-fptoint", "-mmultivalue"];
     const glue = `int step(int, int);\n__attribute__((export_name("step"))) int plc_step(int a, int b) { return step(a, b); }\n`;
-    const g = runWasi(cc, ["--target=wasm32-freestanding", "-O2", FEATURES, "-c", "glue.c", "-o", "glue.o"], { "glue.c": glue }, { root: true });
-    const l = g.out["glue.o"] && runWasi(cc, ["--target=wasm32-freestanding", FEATURES, "-nostdlib", "-Wl,--no-entry", "-Wl,--strip-all",
+    const g = runWasi(cc, [...FREE, "-O2", "-c", "glue.c", "-o", "glue.o"], { "glue.c": glue }, { root: true });
+    const l = g.out["glue.o"] && runWasi(cc, [...FREE, "-nostdlib", "-Wl,--no-entry", "-Wl,--strip-all",
       "-Wl,-z,stack-size=32768", "glue.o", "program.a", "-o", "program.wasm"], { "glue.o": g.out["glue.o"], "program.a": lib }, { root: true });
     const wasm = l?.out["program.wasm"];
     const got = wasm && new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports.step(4, 5);

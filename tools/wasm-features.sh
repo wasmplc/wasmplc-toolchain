@@ -5,7 +5,7 @@
 # may not have (tools/wasm-opt-pinned.sh says what --all-features did).
 # Sourced by the build scripts.
 
-# -mcpu=generic: zig cc's default for wasm32-wasi.
+# -mcpu=generic: clang's default, and so wasi-sdk's.
 WASM_FEATURES_GENERIC="--enable-bulk-memory --enable-bulk-memory-opt --enable-call-indirect-overlong
   --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types
   --enable-sign-ext"

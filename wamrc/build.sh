@@ -8,7 +8,7 @@
 # WAMR is sources/wasm-micro-runtime, WasmPLC's fork, pinned HERE for every
 # runtime too: wasmplc-core fetches the WAMR it embeds at this repository's
 # pin, so it is the one this wamrc compiles for.
-# Its LLVM is the one every compiler here links from (llvm/build.sh).
+# Its LLVM is the one every compiler here links from (llvm/get.sh).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../tools/wasm-features.sh"
@@ -23,7 +23,7 @@ B=$HERE/build
 mkdir -p "$B"
 
 TOOLCHAIN=$(cd "$HERE/.." && pwd)
-"$TOOLCHAIN/llvm/build.sh"
+"$TOOLCHAIN/llvm/get.sh" wasm
 . "$TOOLCHAIN/llvm/env.sh"
 
 # wamrc. Its own link asks for a system's libraries, so it is linked here.

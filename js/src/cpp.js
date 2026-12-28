@@ -1,6 +1,5 @@
-// C++'s checker: clang's front end, at the LLVM release inside the pinned
-// zig (clang/ in this repository), with the options zig's clang gets for
-// wasm32-wasi C++ (-std=c++20, no exceptions, no RTTI). Each check runs in a
+// C++'s checker: clang's front end, of the same LLVM as the build's cc
+// (clang/check.cpp), for C++20 without exceptions or RTTI. Each check runs in a
 // fresh instance. The standard headers it carries
 // (clang/headers.txt), and the ones they pull in, are inside the checker; any
 // other standard header is "not found".
@@ -8,7 +7,7 @@
 // A program's leading #include <...> lines are precompiled once and kept
 // (as clangd keeps a preamble): while they stay the same, a check parses
 // only the program, not the standard headers again. Only the program's own
-// includes are in it, so a missing #include is still an error, as in zig.
+// includes are in it, so a missing #include is still an error, as in the build.
 //
 //   import { checkCpp } from "@wasmplc/toolchain/cpp";
 //   checkCpp(module, { "main.cpp": text, "plc.h": header });   // -> [{ file, line, column, severity, message }]
@@ -58,7 +57,7 @@ export function checkCpp(module, files, { main = "main.cpp", options = [] } = {}
           { ...files, [main]: rest, "leading.h": head, "leading.pch": kept.pch });
         return diagnosticsFrom(stderr, code, main);
       }
-      // a leading include that fails: the whole check says so, as zig would
+      // a leading include that fails: the whole check says so, as the build would
     }
   }
   const { code, stderr } = runWasi(module, [...options, main], files);
