@@ -14,7 +14,7 @@ B=$TOOLCHAIN/wamrc/build/linux
 rm -rf "$B"
 # The settings of build.sh, but the machine's.
 cmake -G Ninja -Wno-dev -S "$WAMR_DIR/wamr-compiler" -B "$B" -DCMAKE_BUILD_TYPE=Release -DWAMR_BUILD_WITH_CUSTOM_LLVM=1 \
-  -DLLVM_DIR="$LLVM/linux/lib/cmake/llvm" -DWAMR_BUILD_PLATFORM=linux -DWAMR_BUILD_TARGET=X86_64 \
+  -DLLVM_DIR="$TOOLCHAIN/wamrc/llvm" -DLLVM_BUILT="$LLVM/linux" -DWAMR_BUILD_PLATFORM=linux -DWAMR_BUILD_TARGET=X86_64 \
   -DWAMR_BUILD_INVOKE_NATIVE_GENERAL=1 -DWAMR_BUILD_LIBC_WASI=0 -DWAMR_BUILD_LIBC_UVWASI=0 \
   -DWAMR_BUILD_LIB_PTHREAD=0 -DWAMR_BUILD_LIB_WASI_THREADS=0 >/dev/null
 ninja -C "$B" aotclib vmlib CMakeFiles/wamrc.dir/main.c.o
