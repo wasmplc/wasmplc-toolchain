@@ -2,17 +2,19 @@
 # WasmPLC's fork is built to WebAssembly, tested alone (the tool test), and
 # published here as the release llvm-v<version>-wasm-build<BUILD>, which cc,
 # the checker, wamrc and rustc link from. Nothing else starts it but this file
-# changing. A release that is there already is not published again. On another
-# branch than main it builds and tests, and publishes nothing: a new LLVM can
-# be tried there first. What a run has built and tested is not compiled again:
-# main publishes that run's files (tools/ci-built.sh).
+# changing. A release that is there already is not published again. A pull
+# request builds and tests, and publishes nothing; merging it publishes. What
+# a run has built and tested is not compiled again: merging publishes the pull
+# request's files (tools/ci-built.sh).
 #
 # Its two builds (llvm/build.sh) are two jobs, side by side: hours each.
 name: llvm
 
 on:
+  pull_request:
+    paths: [sources/llvm-project, .github/workflows/llvm.yml]
   push:
-    branches: ["**"]
+    branches: [main]
     paths: [sources/llvm-project, .github/workflows/llvm.yml]
 
 permissions:
@@ -24,6 +26,9 @@ env:
   # Which build of this LLVM it is: one more to publish the same LLVM again
   # (llvm/ changed), 1 again at a new LLVM.
   BUILD: 1
+  # A pull request's own commit, not GitHub's trial merge of it with main: the
+  # files are known by the commit they were built from.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   release:
@@ -34,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ env.COMMIT }}
           fetch-depth: 0
       - name: sources/llvm-project is a tag of WasmPLC's fork
         id: release
@@ -69,6 +75,8 @@ jobs:
       WHICH: ${{ matrix.which }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
       - uses: actions/setup-node@v6
         with:
           node-version: 22

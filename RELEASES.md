@@ -187,13 +187,12 @@ tool's workflow. (zig's version, while zig is used, is no submodule but
 `modkit/src/wasm_cc.rs`'s.) The tool's own repository knows nothing of this
 one and sends it nothing.
 
-- **Nothing is compiled twice.** A new version can be tried on a branch, where
-  its workflow builds and tests it and publishes nothing. When `main` gets the
-  same sources, it publishes the files that run built, and compiles only what
-  has changed since. When the release is there, nothing is done
+- **Nothing is compiled twice.** A pull request's run builds and tests, and
+  publishes nothing. Merging it publishes the files that run built, and
+  compiles only what has changed since. When the release is there, nothing is done
   (`tools/ci-built.sh`; drawn in `README.md`, "How a tool is released").
-- **For now a person points it.** The change on `main` starts the build and
-  the tool test. The pin has then moved before the toolchain test, which cannot run yet.
+- **For now a person points it**, in a pull request, which starts the build and
+  the tool test. Merging it publishes. The pin has then moved before the toolchain test, which cannot run yet.
 - **Later Renovate does**, run in this repository's own GitHub Actions: it
   looks for releases and opens a pull request that points the submodule at a
   new one. The tool test and the toolchain test run on the pull request, and merging it is the pin

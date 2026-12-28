@@ -1,16 +1,17 @@
 # wasm-opt's part (RELEASES.md): sources/binaryen pointed at a release of
 # Binaryen is built to WebAssembly, tested alone (the tool test), and
 # published here as the release wasm-opt-v<version>-wasm-build<BUILD>. Nothing
-# else starts it but this file changing. A release that is there already is not
-# published again. On another branch than main it builds and tests, and
-# publishes nothing: a new Binaryen can be tried there first. What a run has
-# built and tested is not compiled again: main publishes that run's files
-# (tools/ci-built.sh).
+# else starts it but this file changing. A release that is there already is
+# not published again. A pull request builds and tests, and publishes nothing;
+# merging it publishes. What a run has built and tested is not compiled again:
+# merging publishes the pull request's files (tools/ci-built.sh).
 name: wasm-opt
 
 on:
+  pull_request:
+    paths: [sources/binaryen, .github/workflows/wasm-opt.yml]
   push:
-    branches: ["**"]
+    branches: [main]
     paths: [sources/binaryen, .github/workflows/wasm-opt.yml]
 
 permissions:
@@ -22,6 +23,9 @@ env:
   # Which build of this Binaryen it is: one more to publish the same Binaryen
   # again (wasm-opt/ changed), 1 again at a new Binaryen.
   BUILD: 1
+  # A pull request's own commit, not GitHub's trial merge of it with main: the
+  # files are known by the commit they were built from.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   release:
@@ -32,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ env.COMMIT }}
           fetch-depth: 0
       - name: sources/binaryen is a release of Binaryen
         id: release
@@ -63,6 +68,8 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
       - uses: actions/setup-node@v6
         with:
           node-version: 22

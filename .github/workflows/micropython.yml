@@ -1,19 +1,21 @@
-# MicroPython's part (RELEASES.md): sources/micropython pointed at a release of
-# MicroPython is built to WebAssembly, tested alone (the tool test), and
+# MicroPython's part (RELEASES.md): sources/micropython pointed at a release
+# of MicroPython is built to WebAssembly, tested alone (the tool test), and
 # published here as the release micropython-v<version>-wasm-build<BUILD>.
 # Nothing else starts it but this file changing. A release that is there
-# already is not published again.
-# On another branch than main it builds and tests, and publishes nothing. What
-# a run has built and tested is not compiled again: main publishes that run's
-# files (tools/ci-built.sh).
+# already is not published again. A pull request builds and tests, and
+# publishes nothing; merging it publishes. What a run has built and tested is
+# not compiled again: merging publishes the pull request's files
+# (tools/ci-built.sh).
 #
 # The VM is in it: the C that programs are compiled with is of the same commit
 # as the mpy-cross that writes their bytecode.
 name: micropython
 
 on:
+  pull_request:
+    paths: [sources/micropython, .github/workflows/micropython.yml]
   push:
-    branches: ["**"]
+    branches: [main]
     paths: [sources/micropython, .github/workflows/micropython.yml]
 
 permissions:
@@ -26,6 +28,9 @@ env:
   # MicroPython again (micropython/ or the VM's configuration in
   # wasmplc-build/mpy/ changed), 1 again at a new MicroPython.
   BUILD: 1
+  # A pull request's own commit, not GitHub's trial merge of it with main: the
+  # files are known by the commit they were built from.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   release:
@@ -36,6 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ env.COMMIT }}
           fetch-depth: 0
       - name: sources/micropython is a release of MicroPython
         id: release
@@ -66,6 +72,8 @@ jobs:
       VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
       - uses: actions/setup-node@v6
         with:
           node-version: 22
