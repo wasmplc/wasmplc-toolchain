@@ -207,7 +207,7 @@ in [RELEASES.md](RELEASES.md).
 ## How a tool is released
 
 Each tool has a workflow of its own in `.github/workflows/`: `iecf`,
-`micropython`, `wasm-opt`, `llvm`, `cc` and `wamrc` so far. GitHub builds, tests and publishes
+`micropython`, `wasm-opt`, `llvm`, `cc`, `wamrc` and `rustc`. GitHub builds, tests and publishes
 it. No file built on a person's computer is released.
 
 What starts it is a commit that points the tool's submodule in `sources/` at

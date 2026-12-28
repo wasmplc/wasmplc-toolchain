@@ -17,8 +17,8 @@
 #                         and compiler_builtins for wasm32-unknown-unknown,
 #                         at lib/rustlib/, where rustc's sysroot "/" has them)
 #
-# Needs rustup. The first run builds the LLVM libraries (20 minutes on 8
-# threads) and the compiler (10); later runs rebuild only what changed.
+# Needs rustup. LLVM's libraries are downloaded (llvm/get.sh); the compiler's
+# first build takes 10 minutes on 8 threads, a later one only what changed.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -86,7 +86,7 @@ export CARGO_TARGET_WASM32_WASIP1_THREADS_RUSTFLAGS="-Zunstable-options -Clinker
   -Clink-arg=-Wl,--wrap=stat,--wrap=lstat,--wrap=fstat,--wrap=fstatat $("$TOOLCHAIN/tools/no-paths.sh" "$RUST_DIR=/rust")"
 # (driver/stat.rs takes the place of the stat family, for file modes)
 
-(cd "$HERE/driver" && cargo build --release --target $T)
+(cd "$HERE/driver" && cargo build --locked --release --target $T)
 # without the names: 127 MB with them, 89 MB without
 "$SDK/bin/llvm-strip" -o "$OUT/rustc.wasm" "$HERE/driver/target/$T/release/rustc.wasm"
 

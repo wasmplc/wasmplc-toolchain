@@ -1,16 +1,114 @@
 # Architecture
 
-`build.sh` compiles a set of compilers to WebAssembly and puts them in
-`dist/`. Each file there is named by its content and listed in
-`dist/manifest.json`. A browser and an engineering server run the same files.
+WasmPLC's toolchain is a set of compilers, each built to WebAssembly once. A
+browser and an engineering server run the same files.
+
+## The whole toolchain
+
+**1. How it is built.** Each tool is built and tested alone by GitHub, and
+published as a release of its own, `<tool>-v<version>-wasm-build<n>`
+(`RELEASES.md`).
+
+```
+ SOURCE (pinned)         BUILT                       RELEASE
+
+ iecf -----------------> iecf.wasm                   iecf-v0.1.0
+                         iecf-cli.wasm
+
+ MicroPython ----------> micropython.wasm            micropython-v1.29.0
+                         mpy-cross.wasm
+                         the VM's C
+
+ Binaryen -------------> wasm-opt.wasm               wasm-opt-v134.a
+
+ our LLVM fork --------> LLVM's libraries            llvm-v22.1.8-wasmplc.1
+                           |
+                           +-- 1 WebAssembly --+
+                           +-- 2 threads ------|--+
+                           +-- 3 Linux --------|--|--> a Linux wamrc, only
+                                               |  |    for wamrc's test
+            +----------------------------------+  |
+            |                                     |
+            +----------> cc.wasm                  |  cc-v22.1.8-wasmplc.1
+            |            checker.wasm (C, C++)    |
+            |            the sysroot              |
+            |                                     |
+ our WAMR --+----------> wamrc.wasm               |  wamrc-v2.4.6-wasmplc.10
+                                                  |
+ Rust -------------------+------------------------+
+                         |
+                         +--> rustc.wasm             rustc-v1.99.1
+                              rust.pack (libraries)
+```
+
+**2. From the tools to one toolchain.** The toolchain test and its release are
+not made yet: until then `build.sh` builds everything on one machine, into
+`dist/`.
+
+```
+  iecf   micropython   wasm-opt   cc   wamrc   rustc       this repository's own
+    |         |            |       |     |       |         code (wasmplc-build,
+    |         |            |       |     |       |         modkit, wasm-tool, js)
+    |         |            |       |     |       |                   |
+    +---------+------------+---+---+-----+-------+-------------------+
+                               v
+                      the toolchain test
+             all tools together build and run programs
+                               |
+                               v
+                     one toolchain release
+                               |
+                  +------------+------------+
+                  v                         v
+               browser                    server
+                     (the same .wasm files)
+```
+
+**3. What the tools do with a program.** `wasmplc-build` calls them in turn.
+
+```
+  Structured Text      Python               C
+        |                 |                 |
+        v                 v                 |
+    iecf-cli          mpy-cross             |
+        |                 |                 |
+        | C               | bytecode,       |
+        |                 | and the VM's C  |
+        +-----------------+-----------------+
+                          v
+                         cc            compiles the C, and links
+                          |
+              +-----------+-----------+
+              | Python, debug builds  | the others
+              v                       |
+          wasm-opt                    |
+              |                       |
+              +-----------+-----------+
+                          v
+                    program.wasm
+                          |
+                          v
+                        wamrc          only for native code
+                          |
+                          v
+                     program.aot       the controller's own machine code:
+                                       ESP32-S3, STM32F7, Pico
+```
+
+`rustc` is built and tested, and no build of a program calls it yet. The
+checkers (`iecf.wasm`, `micropython.wasm`, `checker.wasm`) are not part of a
+build: they give the errors as somebody types.
 
 ## How the files are built
 
+`build.sh` puts the files in `dist/`, each named by its content and listed in
+`dist/manifest.json`.
+
 ![What each file of dist/ is built from, one row per part](docs/build.svg)
 
-Every compiler that needs LLVM links from one source, our fork of it. It is
-compiled twice: once for all of them, and once with threads, which `rustc`
-needs. (And once for Linux, only for `wamrc`'s test.) Why a fork, and which version: `RELEASES.md`, "LLVM".
+Every compiler that needs LLVM links from one source, our fork of it, compiled
+once a release in three parts ("How LLVM's part is built"). Why a fork, and
+which version: `RELEASES.md`, "LLVM".
 
 Which parts need our fork of LLVM, and so wait for it:
 
@@ -30,7 +128,7 @@ makes is in a user's program, and `cc` is the fork.
 
 | Part | Script |
 |---|---|
-| LLVM | `llvm/build.sh` |
+| LLVM | `llvm/get.sh` downloads its release, which `llvm/build.sh` makes |
 | `cc`, the C and C++ checker, the `sysroot` pack | `clang/build.sh` |
 | `rustc`, `rust.pack` | `rust/build.sh` |
 | `wamrc` | `wamrc/build.sh` |
@@ -50,7 +148,7 @@ Python tasks. `objects.pack` has it compiled already.
 
 ```
  main.py --> mpy-cross.wasm --> bytecode --+
-                                           +--> cc.wasm --> program.wasm --> controller
+                                           +--> cc.wasm --> wasm-opt.wasm --> program.wasm
  the VM's C -------------------------------+
 ```
 
@@ -210,8 +308,7 @@ for a test:
 ```
 
 Each takes the archive it needs from the release (`llvm/get.sh`), or an LLVM
-that `llvm/build.sh` has compiled where it is built. `rustc` has no
-workflow of its own yet.
+that `llvm/build.sh` has compiled where it is built.
 
 ## How cc's part is built
 
@@ -289,6 +386,33 @@ WebAssembly, so LLVM's own release is what to compare with.
            nothing published     release wamrc-v<version>-wasm-build<n>
 ```
 
+## How rustc's part is built
+
+```
+      Rust's source                    LLVM's release here
+      (sources/rust)                  (archive 2, with threads)
+             |                                  |
+             +----------------+-----------------+
+                              |
+                              v
+                        rust/build.sh  <---  Rust's own release of the same
+                              |              version, which compiles it
+             +----------------+-----------------+
+             v                                  v
+        rustc.wasm                          rust.pack
+        the compiler                 the libraries a program links
+             |                                  |
+             +----------------+-----------------+
+                              v
+              the tool test (test/rustc.mjs)
+     a program compiled by rustc.wasm and by Rust's own release:
+     the same object; then linked by the released cc, and run
+                              |
+                 fails <------+------> passes
+                   |                     |
+           nothing published     release rustc-v<version>-wasm-build<n>
+```
+
 ## What is checked
 
 | Check | Proves |
@@ -300,6 +424,6 @@ WebAssembly, so LLVM's own release is what to compare with.
 | `test/llvm.mjs` | LLVM's tool test: a program links from the packed libraries, and runs |
 | `test/cc.mjs` | cc's tool test: the same bytes and the same errors as LLVM's own release |
 | `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
-| `test/rustc.mjs` | `rustc.wasm` gives the same object as the native rustc |
+| `test/rustc.mjs` | rustc's tool test: the same object as Rust's own release, linked by `cc` and run |
 | `test/wamrc.mjs` | wamrc's tool test: the same machine code as a Linux `wamrc` |
 | `tools/prebuild.mjs` | real programs build and run |

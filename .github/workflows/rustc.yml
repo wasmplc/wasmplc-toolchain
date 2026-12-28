@@ -1,0 +1,132 @@
+# rustc's part (RELEASES.md): sources/rust pointed at a release of Rust is built
+# to WebAssembly, linked from this repository's release of LLVM (its archive
+# with threads), tested alone (the tool test), and published here as the release
+# rustc-v<version>-wasm-build<BUILD>. Nothing else starts it but this file
+# changing: at a new LLVM, BUILD is made one more. A release that is there
+# already is not published again. A pull request builds and tests, and publishes
+# nothing; merging it publishes. What a run has built and tested is not compiled
+# again: merging publishes the pull request's files (tools/ci-built.sh).
+name: rustc
+
+on:
+  pull_request:
+    paths: [sources/rust, .github/workflows/rustc.yml]
+  push:
+    branches: [main]
+    paths: [sources/rust, .github/workflows/rustc.yml]
+
+permissions:
+  contents: read
+
+concurrency: rustc-${{ github.ref }}
+
+env:
+  # Which build of this Rust it is: one more to publish the same again
+  # (rust/ or LLVM changed), 1 again at a new Rust.
+  BUILD: 1
+  # A pull request's own commit, not GitHub's trial merge of it with main: the
+  # files are known by the commit they were built from.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      built: ${{ steps.built.outputs.built }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - name: sources/rust is a release of Rust
+        id: release
+        run: |
+          commit="$(tools/source.sh --pin rust)"
+          url="$(git config -f .gitmodules submodule.rust.url)"
+          version="$(git ls-remote --tags "$url" '[0-9]*' | sed -n "s|^$commit\trefs/tags/\([0-9][0-9.]*\)\(\^{}\)\?$|\1|p" | head -1)"
+          [ -n "$version" ] || { echo "$commit is no release of Rust" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Is it published, or built, already?
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          built="$(tools/ci-built.sh rustc.yml "rustc-v$VERSION-wasm-build$BUILD" rustc \
+            sources/rust sources/llvm-project rust rust-toolchain.toml llvm .gitmodules js/src package.json package-lock.json \
+            tools/wasi-sdk.sh tools/source.sh tools/get-release.sh tools/no-paths.sh tools/pack.mjs tools/npm.sh tools/wasm-opt-pinned.sh \
+            tools/wasm-features.sh tools/package-part.sh tools/licenses test/rustc.mjs test/features.sh)"
+          case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    needs: release
+    if: needs.release.outputs.built == ''
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The Rust of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Ninja
+        run: command -v ninja || { sudo apt-get update -q && sudo apt-get install -qy ninja-build; }
+
+      - name: Build
+        run: tools/ci-run.sh rust/build.sh "$RUNNER_TEMP/part/rust"
+      - name: Pack
+        run: tools/ci-run.sh tools/package-part.sh rustc=rust "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP/part/rust/rustc.wasm" "$RUNNER_TEMP/part/rust/rust.pack"
+
+      - name: cc, which links what the test compiles
+        run: tools/get-release.sh cc "$RUNNER_TEMP/cc"
+      - name: "Tool test: against Rust's own release"
+        run: |
+          CC_WASM="$RUNNER_TEMP/cc/cc.wasm" RUST_PACK="$RUNNER_TEMP/part/rust/rust.pack" \
+            tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/rustc.mjs "$RUNNER_TEMP/part/rust/rustc.wasm" "$(rustc --print sysroot)"
+      - name: "Tool test: no feature beyond its own"
+        run: tools/ci-run.sh test/features.sh "$RUNNER_TEMP/part"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rustc
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  publish:
+    needs: [release, build-and-test]
+    if: ${{ !failure() && !cancelled() && needs.release.outputs.built != 'published' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: rustc
+          path: release
+          run-id: ${{ needs.release.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Their hashes
+        run: cd release && ls "rustc-$VERSION-wasm-build$BUILD.tar.gz" && sha256sum --check SHA256SUMS
+      - name: The release, unless it is there
+        if: github.ref == 'refs/heads/main'
+        run: |
+          release="rustc-v$VERSION-wasm-build$BUILD"
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$release is published already"
+            exit 0
+          fi
+          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "rustc $VERSION for WebAssembly, build $BUILD" \
+            --notes "rustc of [Rust $VERSION](https://github.com/rust-lang/rust/releases/tag/$VERSION), which compiles Rust to WebAssembly (rustc.wasm; WASI with threads), and the libraries a program links (rust.pack), built by this repository." \
+            release/*

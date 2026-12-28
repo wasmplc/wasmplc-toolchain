@@ -4,9 +4,9 @@ Every compiler here is somebody's program built to WebAssembly: iecf's,
 MicroPython's, LLVM's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
-**Status: iecf's, MicroPython's, wasm-opt's, LLVM's, cc's and wamrc's
-parts have their workflows (`.github/workflows/`); `rustc` does not yet.** Until they do, `build.sh` builds everything on
-one machine. The toolchain test waits for every tool to have a release here.
+**Status: every tool has its workflow (`.github/workflows/`): iecf,
+MicroPython, wasm-opt, LLVM, cc, wamrc and rustc.** The toolchain test is not
+there yet; until it is, `build.sh` builds everything on one machine.
 
 ## The rule
 

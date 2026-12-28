@@ -6,6 +6,9 @@
 #   tools/source.sh <name>           prints its folder
 #   tools/source.sh --pin <name>     prints the pinned commit, fetching nothing
 #
+# (--depth 1: that commit alone. "shallow" in .gitmodules is only for the clone,
+# and the pinned commit is fetched after it, with all of its history.)
+#
 # To move a pin: check out the new commit in sources/<name>, `git add` it.
 # sources/llvm-project and sources/matiec are pins only (update = none):
 # llvm/build.sh fetches the part of LLVM it compiles, and matiec, which is
@@ -19,7 +22,7 @@ if [ "$1" = --pin ]; then
 fi
 name=${1:?usage: tools/source.sh <name>}
 S=$TOOLCHAIN/sources/$name
-[ -e "$S/.git" ] || git -C "$TOOLCHAIN" submodule --quiet update --init "sources/$name" >&2
+[ -e "$S/.git" ] || git -C "$TOOLCHAIN" submodule --quiet update --init --depth 1 "sources/$name" >&2
 if [ "$UNPINNED" != 1 ]; then
   is=$(git -C "$S" rev-parse HEAD)
   [ "$is" = "$(pinned "$name")" ] \

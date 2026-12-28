@@ -105,7 +105,7 @@ text{fill:#e8eef4}
 <text x="24" y="558" class="h" text-anchor="start">Not part of a build</text>
 <rect x="24" y="572" width="468" height="48" rx="10" class="f-lane"/>
 <text x="42" y="601" class="b" text-anchor="start">Checkers</text>
-<text x="120" y="601" class="d" text-anchor="start">iecf, micropython, c, cpp: errors as you type</text>
+<text x="120" y="601" class="d" text-anchor="start">iecf, micropython, clang: errors as you type</text>
 <rect x="508" y="572" width="468" height="48" rx="10" class="f-lane"/>
 <text x="526" y="601" class="m" text-anchor="start">rustc.wasm</text>
 <text x="620" y="601" class="d" text-anchor="start">built and tested; nothing runs it yet</text>
