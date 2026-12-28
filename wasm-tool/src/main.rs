@@ -5,12 +5,12 @@
 //!     wasmplc-wasm-tool --prepare-for x86_64 wamrc.wasm ...
 //!     wasmplc-wasm-tool --be-prepared wamrc.wasm ...
 //!
-//! Started by the name of a compiler - a link to it named `zig`, `iecf`,
+//! Started by the name of a compiler - a link to it named `cc`, `iecf`,
 //! `mpy-cross` or `wasm-opt`, beside `wasmplc-build` - it is that compiler,
 //! as the manifest of the folder `toolchain/` next to the link's own names
 //! it (`named.rs`): what builds programs needs to know nothing of
 //! WebAssembly. `--unpack` lays out a pack of that folder beside itself:
-//! zig's headers and C runtime, which `zig cc` reads as files.
+//! cc's headers and libraries, which it reads as files.
 //! `--compilers` names the files of that folder a server runs, one a line:
 //! what a package prepares.
 //!
@@ -238,15 +238,7 @@ fn run(
 fn answered(program: &str, arguments: Vec<String>) -> Result<u8, String> {
     let engine = engine(None).map_err(|error| format!("{error:#}"))?;
     if let Some(compiler) = named::compiler(program)? {
-        return match compiler.asked(&arguments)? {
-            named::Asked::Says(text) => {
-                println!("{text}");
-                Ok(0)
-            }
-            named::Asked::Runs(arguments) => {
-                run(&engine, &compiler.wasm, arguments, &compiler.folders)
-            }
-        };
+        return run(&engine, &compiler.wasm, &arguments, &compiler.folders);
     }
     match arguments.split_first() {
         Some((first, tools)) if first == "--prepare" && !tools.is_empty() => {

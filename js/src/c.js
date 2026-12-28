@@ -1,5 +1,6 @@
-// C's checker: Aro, the C front end inside the build's zig (aro/ in this
-// repository), for wasm32-freestanding. Each check runs in a fresh instance.
+// C's checker: clang's front end, of the same LLVM as the build's cc
+// (clang/check.cpp), for a program without a C library. C++'s is the same file
+// (cpp.js). Each check runs in a fresh instance.
 //
 //   import { checkC } from "@wasmplc/toolchain/c";
 //   checkC(module, { "main.c": text, "plc.h": header });   // -> [{ file, line, column, severity, message }]
@@ -15,13 +16,12 @@ const LINE = /^(.+?):(\d+):(\d+): (fatal error|error|warning): (.*)$/;
  *   (main.c by default) and compiler options (-D, -I, -std)
  */
 export function checkC(module, files, { main = "main.c", options = [] } = {}) {
-  // Aro looks for its header directory; the headers are inside the checker.
-  const { code, stderr } = runWasi(module, [...options, main], files, { dirs: ["aro/include"] });
+  const { code, stderr } = runWasi(module, [...options, main], files);
   return diagnosticsFrom(stderr, code, main);
 }
 
-/** clang-style `file:line:column: error: message` lines, as Aro and clang
- * print them; a failed run with none becomes one error on the main file. */
+/** clang-style `file:line:column: error: message` lines, as clang
+ * prints them; a failed run with none becomes one error on the main file. */
 export function diagnosticsFrom(stderr, code, main) {
   const diagnostics = [];
   for (const line of stderr.split("\n")) {

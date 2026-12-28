@@ -1,0 +1,14 @@
+# The standard headers a C program may include: those that need no C library,
+# clang's own. Built into the checker with everything they include.
+float.h
+iso646.h
+limits.h
+stdalign.h
+stdarg.h
+stdatomic.h
+stdbool.h
+stdckdint.h
+stdcountof.h
+stddef.h
+stdint.h
+stdnoreturn.h

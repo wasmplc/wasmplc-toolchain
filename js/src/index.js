@@ -1,5 +1,5 @@
-// Checkers in the browser: one per language, each the compiler itself (or,
-// for C and C++, the front ends inside the pinned zig), built to
+// Checkers in the browser: each the compiler itself (for C and C++, clang's
+// front end, one file for both), built to
 // WebAssembly and kept in the browser's Cache Storage.
 //
 //   import { loadChecker } from "@wasmplc/toolchain";
@@ -26,9 +26,10 @@ export { cachedResponse, identityOf, sameCompiler, runWasi, loadIecf, checkMicro
  * @param {{ base?: string, server?: { compiler: string, version: string, commit?: string } }} [how]
  */
 export async function loadChecker(manifest, name, { base = "", server } = {}) {
-  const entry = manifest.checkers[name];
+  // C and C++ have one: clang.
+  const entry = manifest.checkers[name === "c" || name === "cpp" ? "clang" : name];
   if (!entry) throw new Error(`no checker '${name}'`);
-  const module = await WebAssembly.compileStreaming(await cachedResponse(name, base + entry.file));
+  const module = await WebAssembly.compileStreaming(await cachedResponse(entry === manifest.checkers.clang ? "clang" : name, base + entry.file));
   const identity = identityOf(module);
   if (server && !sameCompiler(identity, server)) return null;
   if (name === "iecf") {

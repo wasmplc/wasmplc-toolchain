@@ -21,7 +21,7 @@ use support::{
     for_each_compiler, installed_compiler, run_build, said, schedule, section_json, toolchain_dir,
     Compiler,
 };
-use wasmplc_modkit::wasm_cc::ZIG_VERSION;
+use wasmplc_modkit::wasm_cc;
 
 // ---- the harness: what the Python file's helpers were ----
 
@@ -352,10 +352,7 @@ fn test_st_mode_pipeline() {
             .as_str()
             .expect("a version");
         assert!(!["", "unknown"].contains(&version), "{version}");
-        assert_eq!(
-            toolchain["cc"],
-            json!({"name": "zig", "version": ZIG_VERSION})
-        );
+        assert_eq!(toolchain["cc"], wasm_cc::identity().unwrap());
         assert!(toolchain.get("matiec").is_none());
 
         let symbols = symbols(&mut c, "A");

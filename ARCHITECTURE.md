@@ -8,10 +8,9 @@
 
 ![What each file of dist/ is built from, one row per part](docs/build.svg)
 
-Every compiler that needs LLVM links from one source, our fork of the release
-inside zig. It is compiled twice: once for all of them, and once with threads,
-which `rustc` needs. (What changes before `cc` is released, with zig no
-longer above LLVM: `RELEASES.md`, "LLVM".)
+Every compiler that needs LLVM links from one source, our fork of it. It is
+compiled twice: once for all of them, and once with threads, which `rustc`
+needs. Why a fork, and which version: `RELEASES.md`, "LLVM".
 
 Which parts need our fork of LLVM, and so wait for it:
 
@@ -20,7 +19,7 @@ Which parts need our fork of LLVM, and so wait for it:
 | iecf | no: Rust |
 | MicroPython's tools | no: wasi-sdk |
 | `wasm-opt` | no: wasi-sdk (and the few files that throw C++ exceptions, from our fork's sources) |
-| `cc`, the C++ checker | yes |
+| `cc`, the C and C++ checker | yes |
 | `wamrc` | yes, with the ESP32-S3's part of it |
 | `rustc` | yes |
 
@@ -32,15 +31,14 @@ makes is in a user's program, and `cc` is the fork.
 | Part | Script |
 |---|---|
 | LLVM | `llvm/build.sh` |
-| `cc`, `cpp` | `clang/build.sh` |
+| `cc`, the C and C++ checker, the `sysroot` pack | `clang/build.sh` |
 | `rustc`, `rust.pack` | `rust/build.sh` |
 | `wamrc` | `wamrc/build.sh` |
 | `iecf`, `iecf-cli` | `iecf/build.sh` |
 | `micropython`, `mpy-cross` | `micropython/build.sh` |
-| `c` | `aro/build.sh` |
 | `wasm-opt` | `wasm-opt/build.sh` |
 | `wasmplc-build` | `build.sh` |
-| `sysroot`, `sources`, `objects` packs | `tools/pack.mjs`, `tools/prebuild.mjs` |
+| `sources`, `objects` packs | `tools/pack.mjs`, `tools/prebuild.mjs` |
 
 ## How a program is built with them
 
@@ -202,14 +200,64 @@ linked from them is what a page and a server run:
 
 ```
   archive 1  ---+--->  cc.wasm        compiles C and C++, and links
-                +--->  checker.wasm   checks C++, and C when Aro goes
+                +--->  checker.wasm   checks C and C++
                 +--->  wamrc.wasm     .wasm to the controller's machine code
 
   archive 2  ------->  rustc.wasm     compiles Rust
 ```
 
-For now those four still link from an LLVM that `llvm/build.sh` compiles where
-they are built. Each takes the archives when it gets its own workflow.
+Each takes the archive it needs from the release (`llvm/get.sh`), or an LLVM
+that `llvm/build.sh` has compiled where it is built. `wamrc` and `rustc` have
+no workflow of their own yet.
+
+## How cc's part is built
+
+```
+     LLVM's release here                            wasi-sdk
+  (archive 1, downloaded)                 (clang + C library + C++ library)
+             |                                          |
+             +---------------------+--------------------+
+                                   v
+                            clang/build.sh             then wasm-opt, on each .wasm
+                                   |
+        +--------------------------+--------------------------+
+        v                          v                          v
+    the compiler              the checker           headers and libraries
+  clang, for WebAssembly,   clang's front end,     clang's headers (LLVM),
+  and lld, the linker       with its headers       the C and C++ libraries
+        |                   inside the file        (wasi-sdk)
+        v                          v                          v
+     cc.wasm                 checker.wasm          sysroot.tar    all of them
+        |                          |               sysroot.pack   what a build takes
+        +--------------------------+--------------------------+
+                                   v
+                     the tool test (test/cc.mjs)
+      the same as LLVM's own release for Linux, byte for byte:
+      programs compiled and linked, and MicroPython's VM, 136 files
+      the checker: the same errors, in the same place
+                                   |
+                      fails <------+------> passes
+                        |                     |
+                nothing published     release cc-v<version>-wasm-build<n>
+```
+
+`cc.wasm` is an ordinary clang. clang's own driver reads the command line, as
+in any clang, and what it would start as other programs - the compile, the
+link - runs in the same process. It finds its headers and libraries at `/cc`:
+
+```
+  cc -O2 main.c -o main.wasm
+        |
+        v
+  clang's driver  --->  compile main.c  --->  link  --->  main.wasm
+                             |                  |
+                       /cc/lib/clang/<n>   /cc/sysroot/lib
+                       /cc/sysroot/include
+```
+
+Our fork of LLVM differs from LLVM's release in what makes code for the ESP32
+and in what builds LLVM itself for WASI. Neither changes what is made for
+WebAssembly, so LLVM's own release is what to compare with.
 
 ## What is checked
 
@@ -220,7 +268,7 @@ they are built. Each takes the archives when it gets its own workflow.
 | `test/micropython.mjs` | MicroPython's tool test, the VM with it |
 | `test/wasm-opt.mjs` | wasm-opt's tool test |
 | `test/llvm.mjs` | LLVM's tool test: a program links from the packed libraries, and runs |
-| `test/cc.mjs` | `cc.wasm` gives the same bytes as `zig cc` |
+| `test/cc.mjs` | cc's tool test: the same bytes and the same errors as LLVM's own release |
 | `test/program.mjs` | a program built in WebAssembly is the native build's, byte for byte |
 | `test/rustc.mjs` | `rustc.wasm` gives the same object as the native rustc |
 | `test/aot.mjs` | an `.aot` is the native `wamrc`'s; needs a native `wamrc` |

@@ -1,4 +1,4 @@
-// The little of WASI a command-line tool asks for (mpy-cross, Aro, clang,
+// The little of WASI a command-line tool asks for (mpy-cross, clang,
 // wasmplc-build): arguments, variables, a working directory "." holding the
 // given files, stdout and stderr, and the files and directories it writes,
 // renames, lists and removes. Files exist only in memory; the tool reaches
@@ -44,7 +44,7 @@ class Exit {
  *   dirs: more directories that exist, empty (a checker may look for one it
  *   serves from memory); each file's own directories exist anyway. links:
  *   symbolic links, path -> target (readlink only: nothing follows them). root:
- *   the files are also at "/" (`/zig/lib/...` is `zig/lib/...`), for a tool
+ *   the files are also at "/" (`/cc/lib/...` is `cc/lib/...`), for a tool
  *   given absolute paths. onOutput: what it writes to stdout or stderr, as it
  *   writes it. fs: a file system shared with other calls (the
  *   files are added to it). env: its variables. name: its argv[0].

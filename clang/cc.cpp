@@ -1,33 +1,39 @@
-// `zig cc` for the browser: the clang and wasm-ld inside the build's zig
-// (the pinned zig), built to WebAssembly, doing what zig does for the
-// calls wasmplc-build makes. Each call is matched to one of zig's own
-// commands (cc.inc, from `zig cc -###` by gen-cc.mjs), its files and its
-// -isystem/-D/-I options put in that command's slots, then run here: a
-// compile is clang's cc1 in this process, a link is lld's wasm driver.
+// clang and lld's WebAssembly linker as one program, built to WebAssembly:
+// the C and C++ compiler of every build, in a browser and on a server.
 //
-//   cc <the options wasmplc-build gives zig cc>
-//   cc c++ <options>   as `zig c++` (a C++ profile)
+//   cc --target=wasm32-wasip1 -O2 -c program.c -o program.o
+//   cc --target=wasm32-wasip1 program.c -o program.wasm
 //
-// zig's headers are read at /zig/lib and its C runtime at /zig/rt, from the
-// file system the host gives (WASI). Diagnostics go to stderr as clang
-// writes them; the exit code is clang's or wasm-ld's (1 on an error), 2 for a
-// call no profile has.
+// The command line is clang's own: clang's driver reads it, and its steps -
+// compiles (cc1) and the link (wasm-ld) - run one after another in this
+// process, for WebAssembly starts no other. --driver-mode=g++ is clang++.
+//
+// It finds its headers and libraries where a clang installed at /cc does:
+//
+//   /cc/lib/clang/<version>   clang's own headers and compiler-rt
+//   /cc/sysroot               wasi-libc and libc++ (unless --sysroot is given)
+//
+// Diagnostics go to stderr, the exit code is the failed step's.
 #include "clang/Basic/Diagnostic.h"
 #include "clang/Basic/DiagnosticOptions.h"
 #include "clang/CodeGen/CodeGenAction.h"
+#include "clang/Driver/Compilation.h"
+#include "clang/Driver/Driver.h"
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Frontend/CompilerInvocation.h"
 #include "clang/Frontend/FrontendActions.h"
 #include "clang/Frontend/TextDiagnosticBuffer.h"
+#include "clang/Frontend/TextDiagnosticPrinter.h"
 #include "lld/Common/Driver.h"
 #include "llvm/Support/CommandLine.h"
+#include "llvm/Support/Path.h"
 #include "llvm/Support/TargetSelect.h"
+#include "llvm/Support/VirtualFileSystem.h"
 #include "llvm/Support/raw_ostream.h"
 
-#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
-#include <string>
 #include <vector>
 
 LLD_HAS_DRIVER(wasm)
@@ -36,60 +42,51 @@ using namespace clang;
 
 namespace {
 
-struct Profile {
-  const char *key; // the zig cc options, without the call's own
-  bool link;
-  const char *const *cmd;
-  int size;
-};
-#include "cc.inc"
+const char *const PROGRAM = "/cc/bin/clang";
+const char *const SYSROOT = "--sysroot=/cc/sysroot";
 
-bool starts(const char *s, const char *prefix) { return std::strncmp(s, prefix, std::strlen(prefix)) == 0; }
-
-std::string baseName(const std::string &path) {
-  auto slash = path.rfind('/');
-  return slash == std::string::npos ? path : path.substr(slash + 1);
+std::unique_ptr<FrontendAction> actionFor(const FrontendOptions &options) {
+  switch (options.ProgramAction) {
+  case frontend::EmitObj: return std::make_unique<EmitObjAction>();
+  case frontend::EmitAssembly: return std::make_unique<EmitAssemblyAction>();
+  case frontend::EmitLLVM: return std::make_unique<EmitLLVMAction>();
+  case frontend::EmitBC: return std::make_unique<EmitBCAction>();
+  case frontend::ParseSyntaxOnly: return std::make_unique<SyntaxOnlyAction>();
+  case frontend::PrintPreprocessedInput: return std::make_unique<PrintPreprocessedAction>();
+  case frontend::RunPreprocessorOnly: return std::make_unique<PreprocessOnlyAction>();
+  case frontend::GeneratePCH: return std::make_unique<GeneratePCHAction>();
+  default: return nullptr;
+  }
 }
 
-int compile(const std::vector<std::string> &cmd) {
-  std::vector<const char *> args;
-  for (const auto &a : cmd)
-    args.push_back(a.c_str());
-
+// One compile: clang's cc1, with the driver's arguments for it.
+int compile(llvm::ArrayRef<const char *> args) {
   DiagnosticOptions argOpts;
   auto *argDiags = new TextDiagnosticBuffer;
   DiagnosticsEngine diags(DiagnosticIDs::create(), argOpts, argDiags);
   auto invocation = std::make_shared<CompilerInvocation>();
-  bool ok = CompilerInvocation::CreateFromArgs(*invocation, args, diags, "cc");
+  bool ok = CompilerInvocation::CreateFromArgs(*invocation, args, diags, PROGRAM);
 
   CompilerInstance clang(std::move(invocation));
-  clang.createVirtualFileSystem();
+  clang.createVirtualFileSystem(llvm::vfs::getRealFileSystem(), argDiags);
   clang.createDiagnostics();
   argDiags->FlushDiagnostics(clang.getDiagnostics());
   if (!ok) {
     clang.getDiagnosticClient().finish();
     return 1;
   }
-  // -mllvm options are the code generator's (-wasm-enable-sjlj): clang's
-  // own driver hands them over before the action, as here.
-  const auto &llvmArgs = clang.getFrontendOpts().LLVMArgs;
-  if (!llvmArgs.empty()) {
-    std::vector<const char *> argv = {"cc"};
-    for (const auto &a : llvmArgs)
-      argv.push_back(a.c_str());
-    llvm::cl::ParseCommandLineOptions(argv.size(), argv.data());
+  // -mllvm's options, as cc1 itself gives them to LLVM: this compile's only.
+  llvm::cl::ResetAllOptionOccurrences();
+  if (!clang.getFrontendOpts().LLVMArgs.empty()) {
+    std::vector<const char *> llvmArgs{"clang (LLVM option parsing)"};
+    for (const auto &a : clang.getFrontendOpts().LLVMArgs)
+      llvmArgs.push_back(a.c_str());
+    llvm::cl::ParseCommandLineOptions(llvmArgs.size(), llvmArgs.data());
   }
-  std::unique_ptr<FrontendAction> action;
-  switch (clang.getFrontendOpts().ProgramAction) {
-  case frontend::EmitObj:
-    action = std::make_unique<EmitObjAction>();
-    break;
-  case frontend::ParseSyntaxOnly:
-    action = std::make_unique<SyntaxOnlyAction>();
-    break;
-  default:
-    std::fputs("cc: zig's command is neither a compile nor a check\n", stderr);
-    return 2;
+  auto action = actionFor(clang.getFrontendOpts());
+  if (!action) {
+    llvm::errs() << "cc: error: this clang only preprocesses, checks and compiles\n";
+    return 1;
   }
   ok = clang.ExecuteAction(*action);
   clang.getDiagnosticClient().finish();
@@ -97,10 +94,8 @@ int compile(const std::vector<std::string> &cmd) {
   return ok && !clang.getDiagnostics().hasErrorOccurred() ? 0 : 1;
 }
 
-int link(const std::vector<std::string> &cmd) {
-  std::vector<const char *> args;
-  for (const auto &a : cmd)
-    args.push_back(a.c_str());
+int link(std::vector<const char *> args) {
+  args.insert(args.begin(), "wasm-ld");
   bool ok = lld::wasm::link(args, llvm::outs(), llvm::errs(), /*exitEarly=*/false, /*disableOutput=*/false);
   llvm::outs().flush();
   llvm::errs().flush();
@@ -110,81 +105,49 @@ int link(const std::vector<std::string> &cmd) {
 } // namespace
 
 int main(int argc, char **argv) {
-  // The call: its own files and options apart, the rest its profile's key.
-  std::vector<std::string> sys, di, inputs, rest;
-  std::string out;
-  for (int i = 1; i < argc; i++) {
-    const char *a = argv[i];
-    auto value = [&](const char *flag) -> const char * {
-      size_t n = std::strlen(flag);
-      if (a[n])
-        return a + n;
-      return i + 1 < argc ? argv[++i] : nullptr;
-    };
-    const char *v = nullptr;
-    if (i == 1 && !std::strcmp(a, "c++")) {
-      rest.push_back(a); // `zig c++`: a C++ profile's key starts so
-    } else if (!std::strcmp(a, "-o")) {
-      if (i + 1 < argc)
-        out = argv[++i];
-    } else if (starts(a, "-isystem")) {
-      if ((v = value("-isystem")))
-        sys.push_back(v);
-    } else if (starts(a, "-I") || starts(a, "-D") || starts(a, "-U")) {
-      char flag[3] = {a[0], a[1], 0};
-      if ((v = value(flag))) {
-        di.push_back(flag);
-        di.push_back(v);
-      }
-    } else if (a[0] != '-') {
-      inputs.push_back(a);
-    } else {
-      rest.push_back(a);
-    }
-  }
-  std::string key;
-  for (const auto &r : rest)
-    key += (key.empty() ? "" : " ") + r;
-
-  const Profile *profile = nullptr;
-  for (const Profile &p : profiles)
-    if (key == p.key)
-      profile = &p;
-  if (!profile || out.empty() || inputs.empty() || (!profile->link && inputs.size() != 1)) {
-    std::fprintf(stderr, "cc: no zig command for `zig cc %s` (%zu input(s)%s)\n", key.c_str(), inputs.size(),
-                 out.empty() ? ", no -o" : "");
-    return 2;
-  }
-
-  std::vector<std::string> cmd;
-  for (int i = 0; i < profile->size; i++) {
-    std::string a = profile->cmd[i];
-    if (a == "@SYS@") {
-      for (const auto &s : sys)
-        cmd.insert(cmd.end(), {"-isystem", s});
-    } else if (a == "@DI@") {
-      cmd.insert(cmd.end(), di.begin(), di.end());
-    } else if (a == "@IN@") {
-      cmd.push_back(inputs[0]);
-    } else if (a == "@MAIN@") {
-      cmd.push_back(baseName(inputs[0]));
-    } else if (a == "@OUT@") {
-      cmd.push_back(out);
-    } else if (a == "@OBJS@") {
-      cmd.insert(cmd.end(), inputs.begin(), inputs.end());
-    } else if (a.size() > 5 && a.compare(a.size() - 5, 5, "@CWD@") == 0) {
-      cmd.push_back(a.substr(0, a.size() - 5) + "/");
-    } else {
-      cmd.push_back(a);
-    }
-  }
-
-  if (profile->link)
-    return link(cmd);
+  // The objects between a compile and its link go to the folder it is started
+  // in: a program built to WebAssembly has no /tmp unless it is given one.
+  setenv("TMPDIR", ".", /*overwrite=*/0);
   LLVMInitializeWebAssemblyTargetInfo();
   LLVMInitializeWebAssemblyTarget();
   LLVMInitializeWebAssemblyTargetMC();
   LLVMInitializeWebAssemblyAsmPrinter();
   LLVMInitializeWebAssemblyAsmParser();
-  return compile(cmd);
+
+  // --no-wasm-opt: clang runs a wasm-opt it finds over what it links, unasked.
+  std::vector<const char *> args{PROGRAM, "--start-no-unused-arguments", SYSROOT, "--no-wasm-opt", "--end-no-unused-arguments"};
+  args.insert(args.end(), argv + 1, argv + argc);
+
+  DiagnosticOptions options;
+  DiagnosticsEngine diags(DiagnosticIDs::create(), options, new TextDiagnosticPrinter(llvm::errs(), options));
+  driver::Driver driver(PROGRAM, "wasm32-unknown-wasip1", diags, "clang", llvm::vfs::getRealFileSystem());
+  std::unique_ptr<driver::Compilation> compilation(driver.BuildCompilation(args));
+  if (!compilation || diags.hasErrorOccurred())
+    return 1;
+  // Which clang: wasmplc-build asks (modkit/src/wasm_cc.rs).
+  if (compilation->getArgs().hasArg(options::OPT__version))
+    llvm::outs() << "WasmPLC's LLVM " WASMPLC_LLVM "\n";
+  // -### and the like: said, and nothing run.
+  if (compilation->getArgs().hasArg(options::OPT__HASH_HASH_HASH)) {
+    compilation->getJobs().Print(llvm::errs(), "\n", /*Quote=*/true);
+    return 0;
+  }
+
+  int code = 0;
+  for (const driver::Command &step : compilation->getJobs()) {
+    const auto &given = step.getArguments();
+    if (!given.empty() && !std::strcmp(given[0], "-cc1"))
+      code = compile(llvm::ArrayRef<const char *>(given.begin() + 1, given.end()));
+    else if (llvm::sys::path::stem(step.getExecutable()) == "wasm-ld")
+      code = link(std::vector<const char *>(given.begin(), given.end()));
+    else {
+      llvm::errs() << "cc: error: no " << step.getExecutable() << " in this clang\n";
+      code = 1;
+    }
+    if (code)
+      break;
+  }
+  // The objects between a compile and its link.
+  compilation->CleanupFileList(compilation->getTempFiles());
+  return code;
 }

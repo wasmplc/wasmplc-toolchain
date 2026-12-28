@@ -441,7 +441,7 @@ line, never a verdict.
 out of the config BEFORE the CONFIGURATION is generated (matiec never
 sees a Python task), `mpy-cross -s <name>` (the -s keeps the user's
 filename in tracebacks; a syntax error fails the build), then one
-zig `wasm32-wasi` compile of EVERYTHING - matiec output included - at
+`cc` compile for wasm32-wasip1 of EVERYTHING - matiec output included - at
 `-Os -g` (the name section must survive to wasm-opt, which finds the
 hot functions by it, §8a), with wasm exceptions for setjmp/longjmp
 (§2a), reactor exec model, a 32 KB linker stack (the C-stack budget
@@ -473,7 +473,7 @@ the two VMs (MicroPython's, inside WAMR's): WAMR fast interpreter
 vs AOT vs V8 vs native MicroPython. It also records why the VM stays in wasm
 rather than moving into the runtime: deploy Python as AOT. §4.2
 describes a prototype prebuilt Python base. A Python-only program is
-packed into it as data in about 20 ms, with no zig and no wasm-opt
+packed into it as data in about 20 ms, with no `cc` and no wasm-opt
 (prototyped on Asyncify); it is not merged.
 
 ## 8a. Hot-code placement (2026-12-19)

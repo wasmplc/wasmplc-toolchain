@@ -1,6 +1,6 @@
 //! process - running another program, here and in the browser.
 //!
-//! The toolchain runs zig, iecf, mpy-cross and wasm-opt. On a machine that
+//! The toolchain runs cc, iecf, mpy-cross and wasm-opt. On a machine that
 //! is [`std::process::Command`]. Built for WASI (wasm32-wasip1, the
 //! toolchain in the browser: wasmplc-toolchain) there are no
 //! processes: the host runs the program instead - the WebAssembly build of

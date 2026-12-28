@@ -1,123 +1,85 @@
-//! Every wasm module is built by zig's clang, at the one version wasm_cc
-//! pins (DEVELOPMENT.md "Why zig, pinned").
-//!
-//! The tests that need the zig itself fail, saying what to install, when
-//! there is none: the search's places are the toolchain's (wasm_cc's
-//! module doc) - set WASMPLC_ZIG, or VIRTUAL_ENV to an environment with
-//! the pinned `ziglang`, to point it at one.
-//!
-//! The pin is one line, [`ZIG_VERSION`]; the `ziglang` pin the kit's
-//! pyproject.toml held went with the kit's Python (2026-12-17).
+//! Every wasm module is built by WasmPLC's `cc` (wasm_cc's module doc), and
+//! by no other compiler that happens to be there.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
-use wasmplc_modkit::wasm_cc::{
-    find_zig, identity, zig_binary, zig_cc, zig_version, ZigSearch, ZIG_VERSION,
-};
+use wasmplc_modkit::wasm_cc::{cc_at, find};
 
-fn modkit_dir() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+const OURS: &str =
+    "clang version 22.1.8\nTarget: wasm32-unknown-wasip1\nWasmPLC's LLVM cc0623ebe938";
+
+/// One test at a time: a program one thread has just written cannot be run
+/// while another, starting its own, holds it open ("Text file busy").
+fn alone() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-#[test]
-fn test_this_environment_has_the_pinned_zig() {
-    if let Err(why) = zig_binary() {
-        panic!("{why}");
-    }
-    assert_eq!(zig_version().as_deref(), Some(ZIG_VERSION));
-}
-
-#[test]
-fn test_the_compiler_is_zig_for_each_target() {
-    let zig = zig_binary().unwrap_or_else(|why| panic!("{why}"));
-    for target in ["wasm32-freestanding", "wasm32-wasi"] {
-        let argv = zig_cc(target).unwrap();
-        assert_eq!(
-            argv,
-            [
-                zig.clone().into_os_string(),
-                "cc".into(),
-                format!("--target={target}").into()
-            ]
-        );
-    }
-    assert_eq!(
-        identity(),
-        serde_json::json!({"name": "zig", "version": ZIG_VERSION})
-    );
-}
-
-/// A Python environment holding a `ziglang` wheel of `version`: its
-/// binary a script that says that version, as `zig version` does.
-fn fake_environment(root: &Path, version: &str) -> PathBuf {
+/// A program named `cc` in `folder` that answers `says`.
+fn program(folder: &Path, says: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
-    let packages = root.join("lib/python3.12/site-packages");
-    std::fs::create_dir_all(packages.join("ziglang")).unwrap();
-    std::fs::create_dir_all(packages.join(format!("ziglang-{version}.dist-info"))).unwrap();
-    let zig = packages.join("ziglang/zig");
-    std::fs::write(&zig, format!("#!/bin/sh\necho {version}\n")).unwrap();
-    std::fs::set_permissions(&zig, std::fs::Permissions::from_mode(0o755)).unwrap();
-    root.to_path_buf()
+    std::fs::create_dir_all(folder).unwrap();
+    let cc = folder.join("cc");
+    std::fs::write(&cc, format!("#!/bin/sh\ncat <<'E'\n{says}\nE\n")).unwrap();
+    std::fs::set_permissions(&cc, std::fs::Permissions::from_mode(0o755)).unwrap();
+    cc
 }
 
 #[test]
-fn test_no_zig_or_another_is_refused_by_name() {
+fn what_it_says_it_is_is_taken_from_it() {
+    let _alone = alone();
     let dir = tempfile::tempdir().unwrap();
-    let nothing = ZigSearch::default();
-    let other = ZigSearch {
-        python_environments: vec![fake_environment(dir.path(), "0.16.0")],
-        ..ZigSearch::default()
-    };
-    for (search, found) in [(nothing, None), (other, Some("0.16.0"))] {
-        let text = find_zig(&search).unwrap_err().to_string();
-        assert!(text.contains(&format!("ziglang=={ZIG_VERSION}")), "{text}");
-        match found {
-            None => assert!(text.contains("no zig"), "{text}"),
-            Some(found) => assert!(
-                text.contains(&format!("zig {found} is installed")),
-                "{text}"
-            ),
-        }
+    let cc = cc_at(&program(dir.path(), OURS)).unwrap();
+    assert_eq!(
+        (cc.version.as_str(), cc.commit.as_str()),
+        ("22.1.8", "cc0623ebe938")
+    );
+}
+
+#[test]
+fn a_systems_compiler_is_refused_by_what_it_says() {
+    let _alone = alone();
+    let dir = tempfile::tempdir().unwrap();
+    for theirs in [
+        "cc (Ubuntu 11.4.0) 11.4.0",
+        "clang version 22.1.8\nTarget: x86_64-linux",
+    ] {
+        let why = cc_at(&program(dir.path(), theirs)).unwrap_err().to_string();
+        assert!(why.contains("is not WasmPLC's cc"), "{why}");
+        assert!(why.contains(theirs.lines().next().unwrap()), "{why}");
+        assert!(why.contains("WASMPLC_CC"), "{why}");
     }
 }
 
 #[test]
-fn a_wheel_at_the_pin_is_used_and_one_named_is_the_only_one_looked_at() {
+fn one_named_is_the_only_one_looked_at_and_none_says_what_to_do() {
+    let _alone = alone();
     let dir = tempfile::tempdir().unwrap();
-    let pinned = fake_environment(&dir.path().join("pinned"), ZIG_VERSION);
-    let older = fake_environment(&dir.path().join("older"), "0.16.0");
-    let search = ZigSearch {
-        python_environments: vec![older.clone(), pinned.clone()],
-        ..ZigSearch::default()
-    };
-    assert_eq!(
-        find_zig(&search).unwrap(),
-        pinned.join("lib/python3.12/site-packages/ziglang/zig")
-    );
-    let named_older = ZigSearch {
-        named: Some(older.join("lib/python3.12/site-packages/ziglang/zig")),
-        ..search.clone()
-    };
-    let text = find_zig(&named_older).unwrap_err().to_string();
+    let beside = dir.path().join("beside");
+    program(&beside, OURS);
+    assert_eq!(find(None, Some(&beside)).unwrap().binary, beside.join("cc"));
+    let why = find(Some(&dir.path().join("none")), Some(&beside))
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("does not run"), "{why}");
+    let why = find(None, Some(dir.path())).unwrap_err().to_string();
     assert!(
-        text.starts_with("zig 0.16.0 is installed (WASMPLC_ZIG="),
-        "{text}"
+        why.contains("no C compiler") && why.contains("WASMPLC_CC"),
+        "{why}"
     );
-    let named_nothing = ZigSearch {
-        named: Some(dir.path().join("no-such-zig")),
-        ..search
-    };
-    let text = find_zig(&named_nothing).unwrap_err().to_string();
-    assert!(text.contains("does not run as a zig"), "{text}");
 }
 
-/// Scripts (the HMI's build.sh, the packaging scripts, run-config.sh,
-/// the scan engine suite's zig search) take the version with sed: the
-/// line they read must stay in that form, on one line. It is the only
-/// place the pin is written.
+/// wasmplc-core's hmi/web/build.sh takes this line with sed (ZIG_VERSION's
+/// doc): it stays in that form, on one line.
 #[test]
-fn test_the_hmi_build_reads_the_same_pin() {
-    let source = std::fs::read_to_string(modkit_dir().join("src/wasm_cc.rs")).unwrap();
-    let line = format!("pub const ZIG_VERSION: &str = \"{ZIG_VERSION}\";");
+fn the_hmi_build_reads_zigs_version() {
+    let source =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/wasm_cc.rs"))
+            .unwrap();
+    let line = format!(
+        "pub const ZIG_VERSION: &str = \"{}\";",
+        wasmplc_modkit::wasm_cc::ZIG_VERSION
+    );
     assert!(source.lines().any(|l| l == line), "{line}");
 }

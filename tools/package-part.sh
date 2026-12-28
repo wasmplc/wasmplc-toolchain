@@ -19,6 +19,9 @@ TOOLCHAIN=$(cd "$(dirname "$0")/.." && pwd)
 submodule=${part#*=}
 part=${part%%=*}
 source=$TOOLCHAIN/sources/$submodule
+# LLVM is a pin with nothing checked out: its licence is with what was built of
+# it, or with the release that was unpacked there (llvm/get.sh).
+[ "$submodule" != llvm-project ] || { . "$TOOLCHAIN/llvm/env.sh"; source=; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name=$part-$version-wasm-build$build
@@ -35,12 +38,20 @@ for f in "$@"; do
   cp "$f" "$work/$name/"
 done
 cp "$TOOLCHAIN/LICENSE-APACHE" "$TOOLCHAIN/LICENSE-MIT" "$work/$name/"
-for f in "$source"/LICENSE* "$source"/COPYING*; do
-  [ ! -f "$f" ] || cp "$f" "$work/$name/licenses/$part-$(basename "$f")"
-done
+if [ -n "$source" ]; then
+  for f in "$source"/LICENSE* "$source"/COPYING*; do
+    [ ! -f "$f" ] || cp "$f" "$work/$name/licenses/$part-$(basename "$f")"
+  done
+  made=$(git -C "$source" log -1 --format=%ct)
+else
+  licence=$LLVM/licenses/llvm-LICENSE.TXT
+  [ -f "$licence" ] || licence=$LLVM/src/llvm/LICENSE.TXT
+  cp "$licence" "$work/$name/licenses/llvm-LICENSE.TXT"
+  made=$(git -C "$TOOLCHAIN" log -1 --format=%ct)
+fi
 # The C library is in every file, Rust's own library in those rustc makes.
 cp -r "$TOOLCHAIN/tools/licenses/wasi-libc" "$work/$name/licenses/"
-[ ! -f "$source/Cargo.toml" ] || cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$work/$name/licenses/rust-COPYRIGHT-library.html"
+[ -z "$source" ] || [ ! -f "$source/Cargo.toml" ] || cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$work/$name/licenses/rust-COPYRIGHT-library.html"
 node -e '
   const { readFileSync, writeFileSync } = require("fs");
   const { basename, join } = require("path");
@@ -52,9 +63,9 @@ node -e '
   writeFileSync(join(folder, "manifest.json"), JSON.stringify({ name, version, build: Number(build), source, commit, "wasmplc-toolchain": toolchain,
     files: Object.fromEntries(files.map((f) => [basename(f), of(f)])) }, null, 2) + "\n");
 ' "$work/$name" "$part" "$version" "$build" "$(git -C "$TOOLCHAIN" config -f .gitmodules "submodule.$submodule.url")" \
-  "$(git -C "$source" rev-parse HEAD)" "$(git -C "$TOOLCHAIN" rev-parse HEAD)" "$@"
+  "$("$TOOLCHAIN/tools/source.sh" --pin "$submodule")" "$(git -C "$TOOLCHAIN" rev-parse HEAD)" "$@"
 chmod -R u=rwX,go=rX "$work/$name"
-tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git -C "$source" log -1 --format=%ct)" -cf - "$name" \
+tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$made" -cf - "$name" \
   | gzip -9n > "$out/$name.tar.gz"
 (cd "$out" && sha256sum "$name.tar.gz" > SHA256SUMS)
 ls -l "$out/$name.tar.gz"

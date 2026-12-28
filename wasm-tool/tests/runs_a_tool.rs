@@ -160,8 +160,7 @@ fn installed_as(name: &str, folder: &Path) -> PathBuf {
 /// The toolchain's manifest, as far as a server's compilers read it.
 const MANIFEST: &str = r#"{"build": {
     "files": {"cc": {"file": "cc-1a2b.wasm"}, "iecf": {"file": "iecf-cli-3c4d.wasm"},
-              "sysroot": {"file": "sysroot-5e6f.pack"}},
-    "identity": {"cc": {"compiler": "zig", "version": "9.8.7"}}}}"#;
+              "sysroot": {"file": "sysroot-5e6f.pack"}}}}"#;
 
 /// A pack as tools/pack.mjs writes one.
 fn pack(files: &[(&str, &str)]) -> Vec<u8> {
@@ -202,34 +201,29 @@ fn started_as_a_compiler_it_is_the_one_the_manifest_names() {
 }
 
 #[test]
-fn zig_is_its_cc_with_the_unpacked_headers_and_the_version_the_manifest_says() {
+fn cc_is_given_its_unpacked_headers() {
     let folder = tempfile::tempdir().unwrap();
-    let link = installed_as("zig", folder.path());
+    let link = installed_as("cc", folder.path());
     let toolchain = folder.path().join("toolchain");
     std::fs::write(toolchain.join("manifest.json"), MANIFEST).unwrap();
-    // Its own folder, and zig's headers.
+    // Its own folder, and cc's headers.
     let text = wat::parse_str(COUNTS_ITS_FOLDERS).unwrap();
     std::fs::write(toolchain.join("cc-1a2b.wasm"), text).unwrap();
     let sysroot = toolchain.join("sysroot-5e6f.pack");
     std::fs::write(
         &sysroot,
-        pack(&[("/zig/lib/a.h", "one"), ("/zig/rt/libc.a", "two")]),
+        pack(&[("/cc/lib/a.h", "one"), ("/cc/sysroot/libc.a", "two")]),
     )
     .unwrap();
     // Not unpacked, it says how; it writes nothing beside its compilers.
-    let not_yet = started(&link, &["cc", "-c"]);
+    let not_yet = started(&link, &["-c"]);
     assert_eq!(not_yet.status.code(), Some(2), "{not_yet:?}");
     assert!(String::from_utf8_lossy(&not_yet.stderr).contains("--unpack"));
     let unpacked = runner(folder.path(), &["--unpack", sysroot.to_str().unwrap()]);
     assert!(unpacked.status.success(), "{unpacked:?}");
-    let header = toolchain.join("sysroot-5e6f/zig/lib/a.h");
+    let header = toolchain.join("sysroot-5e6f/cc/lib/a.h");
     assert_eq!(std::fs::read_to_string(header).unwrap(), "one");
-    let version = started(&link, &["version"]);
-    assert_eq!(String::from_utf8_lossy(&version.stdout), "9.8.7\n");
-    assert_eq!(started(&link, &["cc", "-c"]).status.code(), Some(2));
-    let refused = started(&link, &["build-exe"]);
-    assert!(!refused.status.success());
-    assert!(String::from_utf8_lossy(&refused.stderr).contains("zig cc"));
+    assert_eq!(started(&link, &["-c"]).status.code(), Some(2));
 }
 
 #[test]
@@ -259,7 +253,7 @@ fn the_compilers_of_a_server_are_the_ones_the_manifest_names() {
 fn a_pack_that_would_write_outside_its_folder_is_refused_whole() {
     let folder = tempfile::tempdir().unwrap();
     let bad = folder.path().join("bad.pack");
-    std::fs::write(&bad, pack(&[("/zig/a.h", "one"), ("/../escaped", "two")])).unwrap();
+    std::fs::write(&bad, pack(&[("/cc/a.h", "one"), ("/../escaped", "two")])).unwrap();
     let refused = runner(folder.path(), &["--unpack", bad.to_str().unwrap()]);
     assert_eq!(refused.status.code(), Some(2), "{refused:?}");
     assert!(!folder.path().join("bad").exists());

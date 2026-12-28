@@ -101,8 +101,8 @@ value must be 4-byte aligned" (2026-12-23). It is still marked
 (`LLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`).
 
 `wamrc` links WasmPLC's fork, `github.com/wasmplc/llvm-project`, branch
-`wasmplc/llvmorg-22.1.8`: LLVM 22.1.8, the version zig and the browser's
-toolchain have too, and on it
+`wasmplc/llvmorg-22.1.8`: LLVM 22.1.8, the one `cc` is
+linked from too, and on it
 
 1. **Espressif's Xtensa backend**, from their `esp-22.1.4_20260825`.
    Their changes to what every target shares are left out, so the code
@@ -180,8 +180,8 @@ in place of size gave 12%, for 10 MB more, and a slower start in a browser.
 
 The wasmplc-toolchain repository builds it (`wamrc/build.sh`): WAMR's
 `wamr-compiler` with `-DWAMR_BUILD_PLATFORM=wasi`, wasi-sdk 29, and the LLVM
-fork built the same way (`llvm/build.sh`), which the browser's `zig cc` and
-C++ checker link from too.
+fork built the same way (`llvm/build.sh`), which `cc` and its
+checker link from too.
 
 ## A native wamrc: one per engineering-server CPU
 
