@@ -130,7 +130,7 @@ jobs:
             echo "$release is published already"
             exit 0
           fi
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MicroPython $VERSION for WebAssembly, build $BUILD" \
             --notes "The checker (micropython.wasm), the compiler (mpy-cross.wasm, and mpy-cross-legacy.wasm for a browser without exnref; WASI) and the VM's C (micropython-vm.tar) of [MicroPython $VERSION](https://github.com/micropython/micropython/releases/tag/v$VERSION), built by this repository." \
             release/*

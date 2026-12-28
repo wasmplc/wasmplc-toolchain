@@ -1,128 +1,41 @@
 #!/bin/sh
-# Builds the checkers and the build in the browser, from the sources pinned
-# here (sources/, tools/source.sh), into dist/:
-#   dist/<name>-<hash>.wasm   each checker, its identity inside
-#   dist/<name>-<hash>.wasm|.pack  the build in the browser (js/src/build.js):
-#                             wasmplc-build, cc, iecf, mpy-cross (and
-#                             mpy-cross-legacy, for a browser without exnref),
-#                             wasm-opt (and wasm-opt-legacy), and the
-#                             files they read - sysroot (cc's headers and
-#                             libraries), sources (the C a build compiles
-#                             beside a program), objects (the Python VM and
-#                             libm, compiled: tools/prebuild.mjs)
-#   dist/<name>-<hash>.wasm|.pack  rustc for the browser (rust/build.sh):
-#                             rustc, and rust (the libraries a no_std
-#                             program for wasm32-unknown-unknown links)
-#   dist/<name>-<hash>.wasm   wamrc, a program to a controller's own machine
-#                             code (wamrc/build.sh), with the build's files
-#   dist/manifest.json        {format: 2,
-#                              checkers: {name: {file, size, sha256, identity}},
-#                              build: {files: {name: {file, size, sha256}}, identity},
-#                              rust: {files: {...}, identity}}
+# Puts the toolchain together, in dist/: every tool from its release here
+# (RELEASES.md), downloaded and checked, and this repository's own code, which
+# is all that is compiled.
 #
-# dist/ is THE layout: a browser takes its files by the manifest, and so does
-# an engineering server's runner (wasm-tool/src/named.rs), whose package is
-# this folder as it is. There was a second one for a server
-# (dist/server-tools) and a third made from that for browsers, until
-# 2026-12-27: three scripts, three manifests, and a package that built and
-# tested other files than these.
+#   ./build.sh          -> dist/<name>-<hash>.wasm|.pack, dist/manifest.json
 #
-# The compilers' sources are the submodules in sources/, fetched when they are
-# not there; each must be at its pinned commit with nothing uncommitted.
-# UNPINNED=1 builds from them as they are (for development: a dist/ to publish
-# is built at the pins).
+#   the tools           cc, iecf, mpy-cross, wasm-opt, wamrc, rustc and the
+#                       checkers (tools/get-release.sh, kept in target/releases)
+#   wasmplc-build       the program that calls them, for a page (js/src/build.js)
+#   sources, objects    the C it compiles beside a program, and what is compiled
+#                       of it already (tools/pack.mjs, tools/prebuild.mjs)
+#
+# dist/ is THE layout: a browser takes its files by the manifest
+# (tools/dist.mjs), and so does an engineering server's runner
+# (wasm-tool/src/named.rs), whose package is this folder as it is.
+#
+# A tool itself is built by its own folder's build.sh, in its own workflow.
 set -e
 command -v cargo >/dev/null || PATH=$HOME/.cargo/bin:$PATH
-HERE=$(cd "$(dirname "$0")" && pwd)
-cd "$HERE"
-export UNPINNED
-# All of them now, so a build does not stop for one after an hour.
-for name in iecf micropython rust binaryen wasm-micro-runtime; do tools/source.sh "$name" >/dev/null; done
-BINARYEN_VERSION=$(sed -n 's/^project(binaryen .*VERSION \([0-9]*\)).*/\1/p' sources/binaryen/CMakeLists.txt)
+cd "$(dirname "$0")"
+R=target/releases
+B=target/toolchain
+rm -rf "$B" dist && mkdir -p "$B" dist
 
-B=$HERE/target/checkers
-rm -rf "$B" dist && mkdir -p "$B/iecf" dist
-
-iecf/build.sh "$B/iecf"
-micropython/build.sh "$B/micropython"
-clang/build.sh "$B/clang"
-wasm-opt/build.sh "$B/wasm-opt"
-# Nothing built asks a browser for more than it was compiled for (test/features.sh).
-test/features.sh "$B"
-
-echo '{"checkers":{' > "$B/manifest.json"
-sep=""
-for name in iecf micropython clang; do
-  node tools/identity.mjs "$B/$name/checker.wasm" "$B/$name/identity.json" "$B/$name/stamped.wasm"
-  sha=$(sha256sum "$B/$name/stamped.wasm" | cut -d' ' -f1)
-  file=$name-$(echo "$sha" | cut -c1-12).wasm
-  cp "$B/$name/stamped.wasm" "dist/$file"
-  printf '%s"%s":{"file":"%s","size":%s,"sha256":"%s","identity":%s}\n' "$sep" "$name" "$file" \
-    "$(wc -c < "dist/$file")" "$sha" "$(cat "$B/$name/identity.json")" >> "$B/manifest.json"
-  sep=","
+# All at once; each says what it is, and one that fails stops the build.
+tools/vm.sh & jobs=$!
+for tool in iecf wasm-opt cc wamrc rustc; do
+  tools/get-release.sh "$tool" "$R/$tool" & jobs="$jobs $!"
 done
-echo '}}' >> "$B/manifest.json"
-
-# The build in the browser: wasmplc-build for WASI; iecf's command,
-# mpy-cross and cc from their own builds above; the packs; then the
-# builds run here once (tools/prebuild.mjs), which also tests them.
-T=$B/build
-mkdir -p "$T"
-# wasmplc-build is this repository's own (wasmplc-build/, with the module kit
-# in modkit/): it was the server's and core's until 2026-12-26, built from
-# their checkouts at commits pinned here - while the server's package
-# needed this build.
 CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="$(tools/no-paths.sh)" \
-  cargo build --quiet --locked --release --target wasm32-wasip1 --bin wasmplc-build
-cp "target/wasm32-wasip1/release/wasmplc-build.wasm" "$T/"
-cp "$B/iecf/iecf-cli.wasm" "$T/iecf.wasm"
-cp "$B/micropython/mpy-cross.wasm" "$B/micropython/mpy-cross-legacy.wasm" "$B/clang/cc.wasm" "$B/clang/sysroot.pack" \
-  "$B/wasm-opt/wasm-opt.wasm" "$B/wasm-opt/wasm-opt-legacy.wasm" "$T/"
-node tools/pack.mjs "$T/sources.pack" --sources "$HERE"
+  cargo build --quiet --locked --release --target wasm32-wasip1 -p wasmplc-toolchain --bin wasmplc-build & jobs="$jobs $!"
+for job in $jobs; do wait "$job"; done
+
+cp target/wasm32-wasip1/release/wasmplc-build.wasm "$R/cc/cc.wasm" "$R/cc/sysroot.pack" "$R/wamrc/wamrc.wasm" \
+  "$R/micropython/mpy-cross.wasm" "$R/micropython/mpy-cross-legacy.wasm" "$R/wasm-opt/wasm-opt.wasm" "$R/wasm-opt/wasm-opt-legacy.wasm" "$B/"
+cp "$R/iecf/iecf-cli.wasm" "$B/iecf.wasm"
+node tools/pack.mjs "$B/sources.pack" --sources .
 # Wasm 3.0 exceptions (exnref) in Node 22 are behind a flag; Node 24 has them.
-node --experimental-wasm-exnref tools/prebuild.mjs "$T"
-wamrc/build.sh "$B/wamrc"
-cp "$B/wamrc/wamrc.wasm" "$T/"
-# In dist/ by content: iecf's as iecf-cli, beside iecf's checker.
-: > "$B/build-files"
-for f in wasmplc-build.wasm cc.wasm iecf.wasm mpy-cross.wasm mpy-cross-legacy.wasm wamrc.wasm wasm-opt.wasm wasm-opt-legacy.wasm sysroot.pack sources.pack objects.pack; do
-  sha=$(sha256sum "$T/$f" | cut -d' ' -f1)
-  stem=${f%.*}
-  [ "$stem" = iecf ] && stem=iecf-cli
-  file=$stem-$(echo "$sha" | cut -c1-12).${f##*.}
-  cp "$T/$f" "dist/$file"
-  echo "${f%.*} $file $sha" >> "$B/build-files"
-done
-# rustc and the Rust libraries (rust/build.sh), then rustc compiling a
-# program with exactly the libraries shipped, linked by cc.wasm and run.
-rust/build.sh "$B/rust"
-RUST_PACK="$B/rust/rust.pack" CC_WASM="$B/clang/cc.wasm" node test/rustc.mjs "$B/rust/rustc.wasm" \
-  "$(rustc --print sysroot)"
-: > "$B/rust-files"
-for f in rustc.wasm rust.pack; do
-  sha=$(sha256sum "$B/rust/$f" | cut -d' ' -f1)
-  file=${f%.*}-$(echo "$sha" | cut -c1-12).${f##*.}
-  cp "$B/rust/$f" "dist/$file"
-  echo "${f%.*} $file $sha" >> "$B/rust-files"
-done
-node --input-type=module -e "
-  import { readFileSync, statSync, writeFileSync } from 'node:fs';
-  const m = { format: 2, ...JSON.parse(readFileSync('$B/manifest.json', 'utf8')) };
-  const list = (f) => {
-    const files = {};
-    for (const line of readFileSync(f, 'utf8').trim().split('\n')) {
-      const [name, file, sha256] = line.split(' ');
-      files[name] = { file, size: statSync('dist/' + file).size, sha256 };
-    }
-    return files;
-  };
-  const files = list('$B/build-files');
-  const rust = list('$B/rust-files');
-  m.build = { files, identity: { cc: m.checkers.clang.identity, compiler: m.checkers.iecf.identity,
-    micropython: '$(tools/source.sh --pin micropython)', binaryen: '$BINARYEN_VERSION',
-    wamrc: JSON.parse(readFileSync('$B/wamrc/identity.json', 'utf8')), 'wasmplc-toolchain': '$(git -C "$HERE" rev-parse HEAD)' } };
-  m.rust = { files: rust, identity: { compiler: 'rustc', version: '$(rustc -V | cut -d' ' -f2)', commit: '$(tools/source.sh --pin rust | cut -c1-12)' } };
-  writeFileSync('dist/manifest.json', JSON.stringify(m, null, 2) + '\n');
-  for (const [n, c] of [...Object.entries(m.checkers), ...Object.entries(files), ...Object.entries(rust)])
-    console.log(n.padEnd(14), String(c.size).padStart(9), 'bytes ', c.file, c.identity ? JSON.stringify(c.identity) : '');
-"
+node --no-warnings --experimental-wasm-exnref tools/prebuild.mjs "$B"
+node tools/dist.mjs "$R" "$B" dist

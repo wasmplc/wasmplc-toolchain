@@ -126,7 +126,7 @@ jobs:
             echo "$release is published already"
             exit 0
           fi
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "rustc $VERSION for WebAssembly, build $BUILD" \
             --notes "rustc of [Rust $VERSION](https://github.com/rust-lang/rust/releases/tag/$VERSION), which compiles Rust to WebAssembly (rustc.wasm; WASI with threads), and the libraries a program links (rust.pack), built by this repository." \
             release/*

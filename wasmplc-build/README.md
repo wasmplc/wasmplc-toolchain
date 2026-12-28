@@ -102,7 +102,7 @@ program: build its source with the `built` it carries, and compare.
 `tests/reproducible.rs` holds it, on whole files, for ST, I/O, a debug
 build and Python tasks, and for the `.aot` of three controllers. The build
 in the browser gives the same bytes too (wasmplc-toolchain's
-`test/program.mjs`).
+`test/toolchain.mjs`).
 
 ## Which compiler
 
@@ -436,17 +436,15 @@ no `--py` builds byte-identical to a toolchain without any of this.
 One-time setup (matiec-pattern externals, none vendored):
 
 ```bash
-git clone https://github.com/micropython/micropython && cd micropython
-git checkout v1.29.0 && make -C mpy-cross          # the bytecode freezer
-cd <wasmplc> && make -C wasmplc-toolchain/wasmplc-build/mpy MPY_DIR=/path/to/micropython
-                                                   # the embed C tree, generated
-                                                   # with wasmplc-toolchain/wasmplc-build/mpy's config
+wasmplc-toolchain/tools/vm.sh                      # the VM's C, of MicroPython's
+                                                   # release here, and mpy-cross.wasm
+                                                   # beside it (target/releases/micropython)
 export WASMPLC_CC=/path/to/cc                       # the C compiler (below)
 npm install binaryen                               # wasm-opt
 ```
 
-Then `WASMPLC_MPY_DIR=/path/to/micropython` (or `WASMPLC_MPY_CROSS`
-directly), optionally `WASMPLC_MPY_EMBED_DIR` (defaults to
+Then `WASMPLC_MPY_CROSS=<mpy-cross>` (or `WASMPLC_MPY_DIR=<a MicroPython
+checkout with it built>`), of the VM's version; optionally `WASMPLC_MPY_EMBED_DIR` (defaults to
 `wasmplc-toolchain/wasmplc-build/mpy/micropython_embed`) and `WASMPLC_WASM_OPT` (defaults to
 `wasm-opt` on PATH). Without them, a build with `--py` fails with the
 setup instructions; everything else is untouched. `--py-heap-kb`
@@ -469,8 +467,8 @@ replays the run from a snapshot of memory up to the stop (PYTHON.md
 §10a). It runs in the simulator, and on a device only in
 maintenance posture (tier 4 - the runtime refuses it otherwise). It
 needs its OWN embed tree - the
-qstr tables depend on the config - generated once with
-`make -C wasmplc-toolchain/wasmplc-build/mpy/debug MPY_DIR=/path/to/micropython`
+qstr tables depend on the config - which `wasmplc-toolchain/tools/vm.sh`
+puts there with the other
 (`WASMPLC_MPY_EMBED_DEBUG_DIR` overrides the location). PYTHON.md §9
 documents the mechanism; `tests/py_debug.rs` +
 `tests/py_debug_drive.js` drive a real debug build headless in Node.

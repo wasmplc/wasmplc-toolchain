@@ -5,8 +5,8 @@ MicroPython's, LLVM's clang, Binaryen's, Rust's, WAMR's. All of them are
 released the same way. No tool has a way of its own.
 
 **Status: every tool has its workflow (`.github/workflows/`): iecf,
-MicroPython, wasm-opt, LLVM, cc, wamrc and rustc.** The toolchain test is not
-there yet; until it is, `build.sh` builds everything on one machine.
+MicroPython, wasm-opt, LLVM, cc, wamrc and rustc. So has the toolchain,
+which is put together from their releases and tested as one.**
 
 ## The rule
 
@@ -17,13 +17,14 @@ there yet; until it is, `build.sh` builds everything on one machine.
    other tool of the toolchain. (`cc`, `wamrc` and `rustc` link from the one
    LLVM, which is released once for the three.)
 3. **The tool test: the tool alone.** Is this `.wasm` a correct build of the tool?
-   It passes: the files are published here as that tool's release. It fails:
+   It passes: the files are published here as that tool's release, a
+   **pre-release**: it works alone, and that is all that is known. It fails:
    nothing is published, and all stops.
 4. **The toolchain test: everything, with the new tool in it.** Do all of them
-   still work together? It passes: the toolchain's pin of the tool moves,
-   and that set may become the next toolchain release. It fails: the
-   toolchain stays with the tool's release before, and no server and no
-   browser is given the new one.
+   still work together? It passes: that set may become the next **toolchain
+   release**, the only full release here and the one marked latest. It fails:
+   the toolchain release before stays the latest, and no server and no
+   browser is given the new tool.
 5. **Every release is named `<tool>-v<version>-wasm-build<n>`**, as
    `iecf-v0.1.0-wasm-build1`. The version is the one the tool's own project
    gave it. `<n>` is which build of that version it is here: 1 for the first,
@@ -31,7 +32,8 @@ there yet; until it is, `build.sh` builds everything on one machine.
    changed, and 1 again at a new version. The archive in it is named the same
    without the `v`, `iecf-0.1.0-wasm-build1.tar.gz`, and holds the `.wasm`
    files, `manifest.json` with their hashes, and the licences; `SHA256SUMS`
-   is beside it. No tool has another form.
+   is beside it. No tool has another form. The toolchain's own release is
+   `toolchain-v<version>`.
 
 | | The tool test | The toolchain test |
 |---|---|---|
@@ -39,32 +41,60 @@ there yet; until it is, `build.sh` builds everything on one machine.
 | How | against the tool's own native release: the same output for the same input | whole programs - Structured Text, Python, both - built, run, and their results checked |
 | Runs in | a browser's kind of engine (Node) and the server's runner (`wasm-tool/`) | the same two |
 | Needs | nothing of the other tools | no compiling of any tool |
-| When it passes | the tool's release is published | the toolchain's pin moves |
+| When it passes | the tool's release is published, a pre-release | the toolchain's may be: a full release |
 
 What follows from it:
 
 - The file tested is the file published. Nothing is built again between.
-- What uses a tool downloads its release and checks its hash. `dist/` is
-  where a build leaves its files on a developer's machine, and nothing else
-  reads it.
+- What uses a tool downloads its release and checks its hash
+  (`tools/get-release.sh`). `dist/` is the toolchain, put together from those,
+  and no tool is tested or packed from it.
 - A test whose tool is missing fails. It never skips.
 
 ## What starts the toolchain test
 
-It is not written yet: it needs every tool to have a release here. Two
-things will start it:
+Two things start it (`.github/workflows/toolchain.yml`):
 
-1. **A tool's new release.** The last step of the tool's workflow, after its
-   files are published: build, tool test, publish, toolchain test. One
-   workflow file, which every tool's calls.
+1. **A tool's new release**, when its workflow has published it.
 2. **A change of this repository's own code** (`wasmplc-build/`, `modkit/`,
-   `wasm-tool/`, `js/`). No tool's release covers it, and this is its test.
+   `wasm-tool/`, `js/`, what puts the toolchain together). No tool's release
+   covers it, and this is its test.
 
-It downloads the released files of every tool and checks their hashes, builds
-this repository's own code, and builds and runs whole programs. It compiles no
-tool. When it passes, that exact set of versions may become the next toolchain
-release. When it fails, the new tool's release stays, and no toolchain release
-has it.
+```
+  the tools' releases                  this repository's own code
+  (all but LLVM's, which only          (wasmplc-build, modkit,
+  the tools are linked from)           wasm-tool, js)
+          |                                     |
+          | downloaded,                         | compiled
+          | hashes checked                      |
+          +------------------+------------------+
+                             v
+                    build.sh, into dist/
+                             |
+                             v
+             the toolchain test (test/toolchain.sh)
+   18 programs in Structured Text, C, and Structured Text with Python:
+     built in a page's kind of engine and as a server builds them,
+     the same bytes; run, and what they compute is checked
+   their machine code for each controller: the same in both
+   a Rust program, linked by cc, and run
+   the checkers, and this repository's own tests
+                             |
+                fails <------+------> passes
+                  |                     |
+           nothing published     a new VERSION: release toolchain-v<version>
+```
+
+It compiles no tool. **What releases the toolchain is its version**: `VERSION`
+in the workflow, made another one in a pull request. Merging it publishes the
+files the pull request tested, `dist/` with the tools' licences
+(`tools/package-toolchain.sh`), and `manifest.json` in it names the releases it
+is made of. At the same version it is tested, and nothing is published.
+
+**What it does not cover.** Nothing here runs on a controller. The tests of
+`wasmplc-build` that run programs on the Linux runtime's scan engine, or read
+the server's catalog, need those repositories beside this one and are not run by
+it. matiec's are not either: it is a separate tool, not shipped here.
 
 ## The tools
 
@@ -190,11 +220,12 @@ one and sends it nothing.
   compiles only what has changed since. When the release is there, nothing is done
   (`tools/ci-built.sh`; drawn in `README.md`, "How a tool is released").
 - **For now a person points it**, in a pull request, which starts the build and
-  the tool test. Merging it publishes. The pin has then moved before the toolchain test, which cannot run yet.
+  the tool test. Merging it publishes, and that starts
+  the toolchain test.
 - **Later Renovate does**, run in this repository's own GitHub Actions: it
   looks for releases and opens a pull request that points the submodule at a
-  new one. The tool test and the toolchain test run on the pull request, and merging it is the pin
-  moving.
+  new one. The tool test runs on the pull request, the toolchain test when it
+  is merged and the release is there.
 
 Another project tells nobody who packages it, so somebody has to look, as
 conda-forge's and Homebrew's bots do. Looking is not building: with no new

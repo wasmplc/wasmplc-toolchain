@@ -49,18 +49,16 @@ function sysroot(dir, headersInc) {
   );
 }
 
-// The MicroPython trees a build compiles are made, not kept in git (`make -C
-// wasmplc-toolchain/wasmplc-build/mpy`, and wasmplc-toolchain/wasmplc-build/mpy/debug for the debugger's): one not made
-// is a pack that builds no Python, or none for the debugger - which is what
-// wasmplc.com served on 2026-12-25 ("MicroPython embed sources not found at
-// /src/wasmplc-toolchain/wasmplc-build/mpy/debug/micropython_embed"). Every folder
-// with a Makefile under wasmplc-toolchain/wasmplc-build/mpy must have its tree made.
+// The MicroPython trees a build compiles are not kept in git (tools/vm.sh puts
+// them there, of MicroPython's release): without one the pack builds no Python,
+// or none for the debugger - which is what wasmplc.com served on 2026-12-25.
+// Every folder with a Makefile under wasmplc-build/mpy must have its tree.
 function embedTreesMade(mpy) {
   const missing = [mpy, ...readdirSync(mpy).map((name) => join(mpy, name))]
     .filter((dir) => statSync(dir).isDirectory() && existsSync(join(dir, "Makefile")))
     .filter((dir) => !existsSync(join(dir, "micropython_embed", "py")))
-    .map((dir) => `${dir}/micropython_embed (make -C ${dir} MPY_DIR=<the pinned MicroPython>)`);
-  if (missing.length) throw new Error(`pack --sources: not made:\n  ${missing.join("\n  ")}`);
+    .map((dir) => `${dir}/micropython_embed (tools/vm.sh)`);
+  if (missing.length) throw new Error(`pack --sources: not there:\n  ${missing.join("\n  ")}`);
 }
 
 function sources(repo) {

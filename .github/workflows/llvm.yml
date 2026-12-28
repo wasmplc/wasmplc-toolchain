@@ -146,7 +146,7 @@ jobs:
             exit 0
           fi
           sha256sum -- *.tar.gz | tee SHA256SUMS
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "LLVM $VERSION for WebAssembly, build $BUILD" \
             --notes "LLVM's, clang's and lld's libraries, built to WebAssembly (WASI) by this repository from [WasmPLC's fork](https://github.com/wasmplc/llvm-project/tree/llvmorg-$VERSION), and LLVM's for Linux, to compare with (-linux). For building this repository's compilers, not for using them." \
             *

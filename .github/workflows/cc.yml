@@ -155,7 +155,7 @@ jobs:
             echo "$release is published already"
             exit 0
           fi
-          gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "cc $VERSION for WebAssembly, build $BUILD" \
             --notes "clang and lld of [WasmPLC's LLVM $VERSION](https://github.com/wasmplc/llvm-project/releases/tag/llvmorg-$VERSION) (cc.wasm: C and C++ to WebAssembly), the checker for both languages (checker.wasm), and the headers and libraries cc reads (sysroot.tar; sysroot.pack: those a WasmPLC build takes). WASI. Built by this repository." \
             release/*

@@ -3,7 +3,8 @@
 # generated headers (qstr tables above all) depend on the config, so the
 # debug config gets its own tree - never mix it with ../micropython_embed.
 #
-#     make -C wasmplc-toolchain/wasmplc-build/mpy/debug MPY_DIR=/path/to/micropython
+# micropython/build.sh runs it, for MicroPython's release; tools/vm.sh puts the
+# release's tree here.
 #
 # Same pinned checkout as the production tree (wasmplc-toolchain/wasmplc-build/README.md).
 MICROPYTHON_TOP = $(MPY_DIR)

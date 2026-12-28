@@ -312,7 +312,7 @@ pub fn mpy_environment() -> Result<Vec<(String, String)>, String> {
         .map(PathBuf::from)
         .unwrap_or_else(|_| toolchain_dir().join("mpy").join("micropython_embed"));
     if !embed.join("py").is_dir() {
-        return Err("micropython_embed not generated (make -C wasmplc-toolchain/wasmplc-build/mpy MPY_DIR=...)".into());
+        return Err("micropython_embed not generated (wasmplc-toolchain/tools/vm.sh)".into());
     }
     let wasm_opt = std::env::var("WASMPLC_WASM_OPT")
         .ok()

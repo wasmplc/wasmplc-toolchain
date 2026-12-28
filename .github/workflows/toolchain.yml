@@ -1,0 +1,138 @@
+# The toolchain test (RELEASES.md): every tool's released files, put together
+# with this repository's own code (build.sh), tested as one (test/toolchain.sh),
+# and published as the toolchain's release, toolchain-v<VERSION>: the one full
+# release here, the tools' being pre-releases. Two things start it: a tool's
+# release being published here, and this repository's own code changing. It
+# compiles no tool. A pull request builds and tests, and publishes nothing;
+# merging it publishes the files it tested, when VERSION is not released yet.
+name: toolchain
+
+on:
+  pull_request:
+    paths:
+      - wasmplc-build/**
+      - modkit/**
+      - wasm-tool/**
+      - js/**
+      - Cargo.lock
+      - Cargo.toml
+      - rust-toolchain.toml
+      - build.sh
+      - tools/**
+      - test/toolchain.*
+      - test/rustc.mjs
+      - .github/workflows/toolchain.yml
+  push:
+    branches: [main]
+    paths:
+      - wasmplc-build/**
+      - modkit/**
+      - wasm-tool/**
+      - js/**
+      - Cargo.lock
+      - Cargo.toml
+      - rust-toolchain.toml
+      - build.sh
+      - tools/**
+      - test/toolchain.*
+      - test/rustc.mjs
+      - .github/workflows/toolchain.yml
+  workflow_run:
+    workflows: [iecf, micropython, wasm-opt, cc, wamrc, rustc]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: toolchain-${{ github.ref }}
+
+env:
+  # The toolchain's version: another one is what releases it.
+  VERSION: 0.1.0
+  # A pull request's own commit, not GitHub's trial merge of it with main: the
+  # files are known by the commit they were built from.
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  built:
+    runs-on: ubuntu-24.04
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      built: ${{ steps.built.outputs.built }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - name: Is it tested already?
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          built="$(tools/ci-built.sh toolchain.yml - toolchain \
+            sources .gitmodules .github/workflows wasmplc-build modkit wasm-tool js Cargo.lock Cargo.toml rust-toolchain.toml \
+            build.sh tools test package.json package-lock.json LICENSE-APACHE LICENSE-MIT)"
+          case "$built" in "") echo "to be tested";; *) echo "tested by run $built";; esac
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    needs: built
+    if: needs.built.outputs.built == ''
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The Rust of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: The toolchain, of the tools' releases
+        run: tools/ci-run.sh ./build.sh
+      - name: Pack
+        run: tools/ci-run.sh tools/package-toolchain.sh "$VERSION" "$RUNNER_TEMP/release"
+      - name: "Toolchain test"
+        run: tools/ci-run.sh test/toolchain.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: toolchain
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
+
+  publish:
+    needs: [built, build-and-test]
+    if: ${{ !failure() && !cancelled() && needs.built.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: toolchain
+          path: release
+          run-id: ${{ needs.built.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Their hashes
+        run: cd release && ls "wasmplc-toolchain-$VERSION.tar.gz" && sha256sum --check SHA256SUMS
+      - name: The release, unless it is there
+        if: github.ref == 'refs/heads/main'
+        run: |
+          release="toolchain-v$VERSION"
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$release is published already"
+            exit 0
+          fi
+          tar xzOf "release/wasmplc-toolchain-$VERSION.tar.gz" "wasmplc-toolchain-$VERSION/manifest.json" > manifest.json
+          {
+            echo "WasmPLC's toolchain, for a browser and a server: these versions of the tools, tested together."
+            echo
+            jq -r '.releases | to_entries[] | "- [\(.value)](https://github.com/'"$GITHUB_REPOSITORY"'/releases/tag/\(.value))"' manifest.json
+          } > notes.md
+          gh release create "$release" --latest --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "WasmPLC toolchain $VERSION" --notes-file notes.md release/*

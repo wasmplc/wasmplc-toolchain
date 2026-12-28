@@ -941,8 +941,8 @@ fn cmd_configuration(args: &Args) -> Result<(), Exit> {
 /// The MicroPython externals, matiec-pattern: a checkout with a built
 /// mpy-cross (WASMPLC_MPY_DIR, or WASMPLC_MPY_CROSS directly) and the
 /// embed source tree generated with the production config
-/// (wasmplc-toolchain/wasmplc-build/mpy/micropython_embed by default - `make -C wasmplc-toolchain/wasmplc-build/mpy
-/// MPY_DIR=...` generates it, one-time setup like building matiec).
+/// (wasmplc-toolchain/wasmplc-build/mpy/micropython_embed by default - of
+/// MicroPython's release here, put there by wasmplc-toolchain/tools/vm.sh).
 /// debug=true selects the DEBUG tree (settrace hooks compiled in,
 /// wasmplc-toolchain/wasmplc-build/mpy/debug/) - the qstr tables depend on the config, so the
 /// two trees are never interchangeable.
@@ -972,30 +972,24 @@ pub fn resolve_mpy(debug: bool) -> Result<(PathBuf, PathBuf), Exit> {
         )));
     }
 
-    let (embed_dir, make_hint) = if debug {
-        (
-            env("WASMPLC_MPY_EMBED_DEBUG_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    toolchain_dir()
-                        .join("mpy")
-                        .join("debug")
-                        .join("micropython_embed")
-                }),
-            "`make -C wasmplc-toolchain/wasmplc-build/mpy/debug MPY_DIR=/path/to/micropython`",
-        )
+    let embed_dir = if debug {
+        env("WASMPLC_MPY_EMBED_DEBUG_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                toolchain_dir()
+                    .join("mpy")
+                    .join("debug")
+                    .join("micropython_embed")
+            })
     } else {
-        (
-            env("WASMPLC_MPY_EMBED_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| toolchain_dir().join("mpy").join("micropython_embed")),
-            "`make -C wasmplc-toolchain/wasmplc-build/mpy MPY_DIR=/path/to/micropython`",
-        )
+        env("WASMPLC_MPY_EMBED_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| toolchain_dir().join("mpy").join("micropython_embed"))
     };
     if !embed_dir.join("py").is_dir() {
         return Err(Exit::message(format!(
             "wasmplc-build: MicroPython embed sources not found at {} - \
-             generate them once with {make_hint} \
+             wasmplc-toolchain/tools/vm.sh puts them there \
              (or set the WASMPLC_MPY_EMBED*_DIR env var)",
             path_text(&embed_dir)
         )));
