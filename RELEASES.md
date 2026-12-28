@@ -190,7 +190,8 @@ one and sends it nothing.
 - **Nothing is compiled twice.** A new version can be tried on a branch, where
   its workflow builds and tests it and publishes nothing. When `main` gets the
   same sources, it publishes the files that run built, and compiles only what
-  has changed since (`tools/ci-built.sh`; `llvm` and `wasm-opt` so far).
+  has changed since. When the release is there, nothing is done
+  (`tools/ci-built.sh`; drawn in `README.md`, "How a tool is released").
 - **For now a person points it.** The change on `main` starts the build and
   the tool test. The pin has then moved before the toolchain test, which cannot run yet.
 - **Later Renovate does**, run in this repository's own GitHub Actions: it

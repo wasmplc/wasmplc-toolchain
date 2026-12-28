@@ -1,23 +1,37 @@
 #!/bin/sh
-# The run of a workflow that has already built and tested what this commit
-# would, so that it is not compiled again to be published: prints its id, or
-# nothing when there is none.
+# What a tool's workflow has left to do for this commit (README.md, "How a
+# tool is released"), so that nothing is compiled twice. Prints
 #
-#   tools/ci-built.sh <workflow file> <artifact> <path>...
+#   published    its release is there: nothing
+#   <a number>   the run that has built and tested the same already: that
+#                run's files are published
+#   nothing      no such run: compile and test
 #
-# It is a finished, successful run of a push, which still has its files, of a
-# commit where each <path> (all that the part is made and tested from) and the
-# workflow's BUILD are as they are in this one. Needs every commit of the
-# repository (actions/checkout: fetch-depth 0). GH_TOKEN is used when set.
+#   tools/ci-built.sh <workflow file> <release> <artifact> <path>...
+#
+# Such a run is a finished, successful one of a push, which still has its
+# files (GitHub keeps them 90 days), of a commit where each <path> (all that
+# the tool is made and tested from) and the workflow's BUILD are as they are in
+# this one. Needs every commit of the repository (actions/checkout:
+# fetch-depth 0). GH_TOKEN is used when set.
 set -e
-workflow=${1:?usage: tools/ci-built.sh <workflow file> <artifact> <path>...}
-artifact=${2:?an artifact}
-shift 2
+workflow=${1:?usage: tools/ci-built.sh <workflow file> <release> <artifact> <path>...}
+release=${2:?a release}
+artifact=${3:?an artifact}
+shift 3
 cd "$(dirname "$0")/.."
-api=https://api.github.com/repos/${GITHUB_REPOSITORY:-wasmplc/wasmplc-toolchain}/actions
-get() {
-  if [ -n "$GH_TOKEN" ]; then curl -sSfL -H "Authorization: Bearer $GH_TOKEN" "$1"; else curl -sSfL "$1"; fi
+repository=https://api.github.com/repos/${GITHUB_REPOSITORY:-wasmplc/wasmplc-toolchain}
+api=$repository/actions
+ask() { # curl's options and an address
+  if [ -n "$GH_TOKEN" ]; then curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$@"; else curl -sSL "$@"; fi
 }
+get() { ask -f "$1"; }
+answer=$(ask -o /dev/null -w '%{http_code}' "$repository/releases/tags/$release")
+case $answer in
+  200) echo published; exit ;;
+  404) ;;
+  *) echo "ci-built: GitHub answered $answer about $release" >&2; exit 1 ;;
+esac
 made_from() { # commit
   for p in "$@"; do [ "$p" = "$1" ] || git rev-parse -q --verify "$1:$p" || { echo "ci-built: no $p in $1" >&2; return 1; }; done
   git show "$1:.github/workflows/$workflow" | grep '^  BUILD:'

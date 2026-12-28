@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.release.outputs.version }}
-      built: ${{ steps.built.outputs.run }}
+      built: ${{ steps.built.outputs.built }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -43,14 +43,16 @@ jobs:
           version="$(git ls-remote --tags "$url" 'llvmorg-*-wasmplc.*' | sed -n "s|^$commit\trefs/tags/llvmorg-\([0-9][0-9.]*-wasmplc\.[0-9]*\)\(\^{}\)\?$|\1|p" | head -1)"
           [ -n "$version" ] || { echo "$commit is no tag of WasmPLC's LLVM" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Is it built already?
+      - name: Is it published, or built, already?
         id: built
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
-          run="$(tools/ci-built.sh llvm.yml llvm-wasm sources/llvm-project llvm tools/wasi-sdk.sh tools/source.sh rust/llvm-config.sh js/src test/llvm.mjs test/llvm.cpp)"
-          echo "built by run: ${run:-none}"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          built="$(tools/ci-built.sh llvm.yml "llvm-v$VERSION-wasm-build$BUILD" llvm-wasm \
+            sources/llvm-project llvm tools/wasi-sdk.sh tools/source.sh rust/llvm-config.sh js/src test/llvm.mjs test/llvm.cpp)"
+          case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
+          echo "built=$built" >> "$GITHUB_OUTPUT"
 
   build-and-test:
     needs: release
@@ -87,7 +89,7 @@ jobs:
 
   publish:
     needs: [release, build-and-test]
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && needs.release.outputs.built != 'published' }}
     runs-on: ubuntu-24.04
     permissions:
       actions: read

@@ -208,6 +208,59 @@ the same commit, file by file (`test/aot.mjs`).
 How each tool is built, tested and released - one rule for all of them - is
 in [RELEASES.md](RELEASES.md).
 
+## How a tool is released
+
+Each tool has a workflow of its own in `.github/workflows/`: `iecf`,
+`micropython`, `wasm-opt` and `llvm` so far. GitHub builds, tests and publishes
+it. No file built on a person's computer is released.
+
+What starts it is a commit that points the tool's submodule in `sources/` at
+another release, or that changes the tool's workflow file. Other commits start
+nothing. The first job then asks what is left to do (`tools/ci-built.sh`):
+
+```
+  a commit is pushed, to any branch
+                 |
+                 v
+  is this release on the Releases page?  --- yes --->  stop
+                 |
+                 no
+                 v
+  has a run built and tested the same  ----- yes --->  take that run's files
+  already, and are its files kept?                               |
+                 |                                               |
+                 no                                              |
+                 v                                               |
+  compile, pack, run the tool test                               |
+                 |                                               |
+        fails <--+--> passes                                     |
+          |             |                                        |
+        stop            +-------------------+--------------------+
+                                            v
+                            on main:     the tag and the release
+                            on a branch: nothing is published
+```
+
+| | What it leaves on GitHub |
+|---|---|
+| a run on a branch | the packed files, kept with the run for 90 days; no tag, no release |
+| a run on `main` | the tag and the release, with the files, kept for good |
+
+So a new version is tried on a branch, and the same commits pushed to `main`
+publish what was tried, without compiling it again. The files are never in git.
+"The same" is every source, script and test the tool is made with: the workflow
+lists them.
+
+To release:
+
+- **a new version of a tool**: point its submodule at the release, and set
+  `BUILD` in its workflow to 1;
+- **the same version, built differently**: change its build, and make `BUILD`
+  one more. Without that nothing is built, for that release is there.
+
+A release is named `<tool>-v<version>-wasm-build<BUILD>`, and has the files
+packed with their licences and a manifest, and `SHA256SUMS`.
+
 ## Rust: `rust/`
 
 rustc for wasm32-wasip1-threads, with LLVM's WebAssembly code generator, and

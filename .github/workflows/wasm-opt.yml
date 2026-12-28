@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.release.outputs.version }}
-      built: ${{ steps.built.outputs.run }}
+      built: ${{ steps.built.outputs.built }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -41,15 +41,18 @@ jobs:
           version="$(git ls-remote --tags "$url" 'version_*' | sed -n "s|^$commit\trefs/tags/version_\([0-9][0-9a-z.]*\)\(\^{}\)\?$|\1|p" | head -1)"
           [ -n "$version" ] || { echo "$commit is no release of Binaryen" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Is it built already?
+      - name: Is it published, or built, already?
         id: built
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
-          run="$(tools/ci-built.sh wasm-opt.yml wasm-opt sources/binaryen sources/llvm-project wasm-opt llvm/env.sh tools/wasi-sdk.sh tools/source.sh \
-            tools/optimized.sh tools/wasm-opt-pinned.sh tools/wasm-features.sh tools/package-part.sh tools/licenses package.json package-lock.json js/src wasm-tool Cargo.lock rust-toolchain.toml test/wasm-opt.mjs)"
-          echo "built by run: ${run:-none}"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          built="$(tools/ci-built.sh wasm-opt.yml "wasm-opt-v$VERSION-wasm-build$BUILD" wasm-opt \
+            sources/binaryen sources/llvm-project wasm-opt llvm/env.sh tools/wasi-sdk.sh tools/source.sh \
+            tools/optimized.sh tools/wasm-opt-pinned.sh tools/wasm-features.sh tools/package-part.sh tools/licenses \
+            package.json package-lock.json js/src wasm-tool wasmplc-build modkit Cargo.lock rust-toolchain.toml test/wasm-opt.mjs)"
+          case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
+          echo "built=$built" >> "$GITHUB_OUTPUT"
 
   build-and-test:
     runs-on: ubuntu-24.04
@@ -98,7 +101,7 @@ jobs:
 
   publish:
     needs: [release, build-and-test]
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && needs.release.outputs.built != 'published' }}
     runs-on: ubuntu-24.04
     permissions:
       actions: read

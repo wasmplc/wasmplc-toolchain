@@ -2,17 +2,20 @@
 # built to WebAssembly, tested alone (the tool test), and published here as the
 # release iecf-v<version>-wasm-build<BUILD>. Nothing else starts it but this
 # file changing. A release that is there already is not published again.
+# On another branch than main it builds and tests, and publishes nothing. What
+# a run has built and tested is not compiled again: main publishes that run's
+# files (tools/ci-built.sh).
 name: iecf
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths: [sources/iecf, .github/workflows/iecf.yml]
 
 permissions:
   contents: read
 
-concurrency: iecf
+concurrency: iecf-${{ github.ref }}
 
 env:
   # Which build of this iecf it is: one more to publish the same iecf again
@@ -20,11 +23,42 @@ env:
   BUILD: 1
 
 jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      built: ${{ steps.built.outputs.built }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: sources/iecf is a release of iecf
+        id: release
+        run: |
+          commit="$(tools/source.sh --pin iecf)"
+          url="$(git config -f .gitmodules submodule.iecf.url)"
+          version="$(git ls-remote --tags "$url" 'v*' | sed -n "s|^$commit\trefs/tags/v\([0-9][0-9.]*\)\(\^{}\)\?$|\1|p" | head -1)"
+          [ -n "$version" ] || { echo "$commit is no release of iecf" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Is it published, or built, already?
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          built="$(tools/ci-built.sh iecf.yml "iecf-v$VERSION-wasm-build$BUILD" iecf \
+            sources/iecf iecf test/iecf.mjs test/iecf-cli.mjs \
+            tools js/src wasm-tool wasmplc-build modkit package.json package-lock.json Cargo.toml Cargo.lock rust-toolchain.toml)"
+          case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    outputs:
-      tag: ${{ steps.release.outputs.tag }}
+    needs: release
+    if: needs.release.outputs.built == ''
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -33,23 +67,20 @@ jobs:
       - name: The Rust of rust-toolchain.toml
         run: rustup toolchain install
 
-      - name: sources/iecf is a release of iecf
-        id: release
+      - name: iecf's own release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          iecf="$(tools/source.sh iecf)"
-          tag="$(git -C "$iecf" describe --tags --exact-match --match 'v*')"
           mkdir "$RUNNER_TEMP/native"
-          gh release download "$tag" --repo wasmplc/iecf --dir "$RUNNER_TEMP/native" \
-            --pattern "iecf-${tag#v}-x86_64-linux.tar.gz" --pattern SHA256SUMS
           cd "$RUNNER_TEMP/native"
+          file="iecf-$VERSION-x86_64-linux.tar.gz"
+          gh release download "v$VERSION" --repo wasmplc/iecf --pattern "$file" --pattern SHA256SUMS
           sha256sum --check --ignore-missing SHA256SUMS
-          tar xzf "iecf-${tag#v}-x86_64-linux.tar.gz" --strip-components 1
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          tar xzf "$file" --strip-components 1
 
       - name: Build
         run: |
+          tools/source.sh iecf
           # The checker's lock file names iecf's version; it has no other package.
           (cd iecf && cargo update --offline --workspace)
           iecf/build.sh "$RUNNER_TEMP/iecf"
@@ -64,13 +95,11 @@ jobs:
             sources/iecf target/release/wasmplc-wasm-tool
 
       - name: Pack
-        env:
-          TAG: ${{ steps.release.outputs.tag }}
         run: |
           mkdir "$RUNNER_TEMP/files"
           cp "$RUNNER_TEMP/iecf/stamped.wasm" "$RUNNER_TEMP/files/iecf.wasm"
           cp "$RUNNER_TEMP/iecf/iecf-cli.wasm" "$RUNNER_TEMP/files/"
-          tools/package-part.sh iecf "${TAG#v}" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/files/*.wasm
+          tools/package-part.sh iecf "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/files/*.wasm
       - uses: actions/upload-artifact@v6
         with:
           name: iecf
@@ -78,27 +107,33 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build-and-test
+    needs: [release, build-and-test]
+    if: ${{ !failure() && !cancelled() && needs.release.outputs.built != 'published' }}
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ needs.build-and-test.outputs.tag }}
+      VERSION: ${{ needs.release.outputs.version }}
     steps:
       - uses: actions/download-artifact@v7
         with:
           name: iecf
           path: release
+          run-id: ${{ needs.release.outputs.built || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Their hashes
+        run: cd release && ls "iecf-$VERSION-wasm-build$BUILD.tar.gz" && sha256sum --check SHA256SUMS
       - name: The release, unless it is there
+        if: github.ref == 'refs/heads/main'
         run: |
-          (cd release && sha256sum --check SHA256SUMS)
-          release="iecf-$TAG-wasm-build$BUILD"
+          release="iecf-v$VERSION-wasm-build$BUILD"
           if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "$release is published already"
             exit 0
           fi
           gh release create "$release" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "iecf ${TAG#v} for WebAssembly, build $BUILD" \
-            --notes "The checker (iecf.wasm) and the compiler (iecf-cli.wasm, WASI) of [iecf ${TAG#v}](https://github.com/wasmplc/iecf/releases/tag/$TAG), built by this repository." \
+            --title "iecf $VERSION for WebAssembly, build $BUILD" \
+            --notes "The checker (iecf.wasm) and the compiler (iecf-cli.wasm, WASI) of [iecf $VERSION](https://github.com/wasmplc/iecf/releases/tag/v$VERSION), built by this repository." \
             release/*
