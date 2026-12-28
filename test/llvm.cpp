@@ -4,6 +4,7 @@
 //   llvm-test                          one function as assembly for each
 //                                      processor, on stdout
 //
+// With LINUX it is the second alone, for the processors wamrc makes code for.
 // With THREADS it is the second alone, for WebAssembly, by several threads at
 // once, as rustc generates code.
 #include "llvm/AsmParser/Parser.h"
@@ -68,6 +69,19 @@ int main() {
       return 1;
     }
   llvm::outs() << "== wasm32\n" << texts[0];
+  llvm::outs().flush();
+  return 0;
+}
+#elif defined(LINUX)
+int main() {
+  llvm::InitializeAllTargetInfos();
+  llvm::InitializeAllTargets();
+  llvm::InitializeAllTargetMCs();
+  llvm::InitializeAllAsmPrinters();
+  const char *const processors[][2] = {{"thumbv7em-none-eabihf", "cortex-m7"}, {"thumbv6m-none-eabi", "cortex-m0plus"},
+      {"xtensa-none-elf", "esp32s3"}, {"aarch64-unknown-linux-gnu", ""}, {"x86_64-unknown-linux-gnu", ""}};
+  for (const auto &p : processors)
+    llvm::outs() << "== " << p[0] << "\n" << assembly(p[0], p[1]);
   llvm::outs().flush();
   return 0;
 }
