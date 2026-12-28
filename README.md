@@ -219,7 +219,7 @@ another release, or that changes the tool's workflow file. Other commits start
 nothing. The first job then asks what is left to do (`tools/ci-built.sh`):
 
 ```
-  a commit is pushed, to any branch
+  a pull request is opened, changed, or merged into main
                  |
                  v
   is this release on the Releases page?  --- yes --->  stop
@@ -237,21 +237,24 @@ nothing. The first job then asks what is left to do (`tools/ci-built.sh`):
           |             |                                        |
         stop            +-------------------+--------------------+
                                             v
-                            on main:     the tag and the release
-                            on a branch: nothing is published
+                            a pull request: nothing is published
+                            merged:         the tag and the release
 ```
 
 | | What it leaves on GitHub |
 |---|---|
-| a run on a branch | the packed files, kept with the run for 90 days; no tag, no release |
-| a run on `main` | the tag and the release, with the files, kept for good |
+| a pull request | the packed files, kept with the run for 90 days; no tag, no release |
+| merging it into `main` | the tag and the release, with the files, kept for good |
 
-So a new version is tried on a branch, and the same commits pushed to `main`
-publish what was tried, without compiling it again. The files are never in git.
+So a pull request shows whether a new version builds and passes, and merging it
+publishes the files it tested, without compiling them again. The files are never
+in git. A pull request from a fork is tested too, but its files are never
+published: after the merge they are compiled here.
+
 "The same" is every source, script and test the tool is made with: the workflow
 lists them.
 
-To release:
+To release, open a pull request with one of these, and merge it when it passes:
 
 - **a new version of a tool**: point its submodule at the release, and set
   `BUILD` in its workflow to 1;
