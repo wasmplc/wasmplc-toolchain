@@ -59,7 +59,7 @@ legacy() { # file features...
 
 both() { fits "$@"; none_of_it "$@"; }
 # (a tool's folder that is there has all of its files)
-[ -d "$B/micropython" ] || [ -d "$B/clang" ] || [ -d "$B/wasm-opt" ] || { echo "features: no tool in $B" >&2; exit 1; }
+[ -d "$B/micropython" ] || [ -d "$B/clang" ] || [ -d "$B/wasm-opt" ] || [ -d "$B/wamrc" ] || { echo "features: no tool in $B" >&2; exit 1; }
 if [ -d "$B/micropython" ]; then
   both "$B/micropython/checker.wasm" $WASM_FEATURES_GENERIC $EH
   legacy "$B/micropython/checker.wasm" $WASM_FEATURES_GENERIC $EH
@@ -71,6 +71,7 @@ if [ -d "$B/clang" ]; then
   both "$B/clang/checker.wasm" $WASM_FEATURES_LIME1
   both "$B/clang/cc.wasm" $WASM_FEATURES_LIME1
 fi
+if [ -d "$B/wamrc" ]; then both "$B/wamrc/wamrc.wasm" $WASM_FEATURES_LIME1; fi
 if [ -d "$B/wasm-opt" ]; then
   both "$B/wasm-opt/wasm-opt-legacy.wasm" $WASM_FEATURES_GENERIC $EH
   legacy "$B/wasm-opt/wasm-opt-legacy.wasm" $WASM_FEATURES_GENERIC $EH

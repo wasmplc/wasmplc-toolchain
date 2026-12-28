@@ -9,7 +9,7 @@
 //
 // With `tools.wamrc` it also makes the controller's own machine code of one:
 //   build(tools, fs, ["aot", "/work/p.wasm", "--aot-target", "esp32s3", "-o", "/work/p.aot"]);
-// byte for byte the native wamrc's (test/aot.mjs). Not for the target
+// byte for byte the native wamrc's (test/wamrc.mjs). Not for the target
 // "host": there is no such machine in a browser.
 //
 //   const fs = newFs();          // the toolchain's files, then the program's

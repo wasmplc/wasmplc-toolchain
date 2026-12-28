@@ -21,7 +21,7 @@ part=${part%%=*}
 source=$TOOLCHAIN/sources/$submodule
 # LLVM is a pin with nothing checked out: its licence is with what was built of
 # it, or with the release that was unpacked there (llvm/get.sh).
-[ "$submodule" != llvm-project ] || { . "$TOOLCHAIN/llvm/env.sh"; source=; }
+[ "$submodule" != llvm-project ] || source=
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 name=$part-$version-wasm-build$build
@@ -39,16 +39,20 @@ for f in "$@"; do
 done
 cp "$TOOLCHAIN/LICENSE-APACHE" "$TOOLCHAIN/LICENSE-MIT" "$work/$name/"
 if [ -n "$source" ]; then
-  for f in "$source"/LICENSE* "$source"/COPYING*; do
+  for f in "$source"/LICENSE* "$source"/COPYING* "$source"/ATTRIBUTIONS*; do
     [ ! -f "$f" ] || cp "$f" "$work/$name/licenses/$part-$(basename "$f")"
   done
   made=$(git -C "$source" log -1 --format=%ct)
 else
-  licence=$LLVM/licenses/llvm-LICENSE.TXT
-  [ -f "$licence" ] || licence=$LLVM/src/llvm/LICENSE.TXT
-  cp "$licence" "$work/$name/licenses/llvm-LICENSE.TXT"
   made=$(git -C "$TOOLCHAIN" log -1 --format=%ct)
 fi
+# LLVM is in wamrc too.
+case $submodule in llvm-project | wasm-micro-runtime)
+  . "$TOOLCHAIN/llvm/env.sh"
+  licence=$LLVM/licenses/llvm-LICENSE.TXT
+  [ -f "$licence" ] || licence=$LLVM/src/llvm/LICENSE.TXT
+  cp "$licence" "$work/$name/licenses/llvm-LICENSE.TXT" ;;
+esac
 # The C library is in every file, Rust's own library in those rustc makes.
 cp -r "$TOOLCHAIN/tools/licenses/wasi-libc" "$work/$name/licenses/"
 [ -z "$source" ] || [ ! -f "$source/Cargo.toml" ] || cp "$(cd "$TOOLCHAIN" && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$work/$name/licenses/rust-COPYRIGHT-library.html"

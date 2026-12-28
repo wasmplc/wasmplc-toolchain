@@ -104,7 +104,7 @@ What it makes is what LLVM's own release of the version makes, byte for byte
 (`test/cc.mjs`). Until 2026-12-28 it was `zig cc`, with a table of the calls it knew.
 
 An `.aot` file made here is the native `wamrc`'s to the byte
-(`test/aot.mjs`). There is none for the target `host`: a browser has no such
+(`test/wamrc.mjs`). There is none for the target `host`: a browser has no such
 machine.
 
 **An engineering server runs the same files** in Wasmtime, from the same
@@ -198,8 +198,8 @@ link from it. It is downloaded, this repository's own release of it
 The tests compare each checker with its native compiler: `iecf --version`
 and iecf's protocol tests; the native mpy-cross at the same commit, error by
 error and line by line; LLVM's own clang and lld, byte by byte and error by
-error (`test/cc.mjs`); the native `wamrc` at
-the same commit, file by file (`test/aot.mjs`).
+error (`test/cc.mjs`); a Linux `wamrc` of
+the same WAMR and LLVM, file by file (`test/wamrc.mjs`).
 
 How each tool is built, tested and released - one rule for all of them - is
 in [RELEASES.md](RELEASES.md).
@@ -207,7 +207,7 @@ in [RELEASES.md](RELEASES.md).
 ## How a tool is released
 
 Each tool has a workflow of its own in `.github/workflows/`: `iecf`,
-`micropython`, `wasm-opt`, `llvm` and `cc` so far. GitHub builds, tests and publishes
+`micropython`, `wasm-opt`, `llvm`, `cc` and `wamrc` so far. GitHub builds, tests and publishes
 it. No file built on a person's computer is released.
 
 What starts it is a commit that points the tool's submodule in `sources/` at
