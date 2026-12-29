@@ -1,7 +1,7 @@
 {
   "name": "@wasmplc/toolchain",
-  "version": "0.1.0",
-  "description": "Compilers and checkers built to WebAssembly, for the browser: checkers for Structured Text, MicroPython, C and C++, and a build of Structured Text and MicroPython programs",
+  "version": "0.2.0",
+  "description": "Compilers and checkers built to WebAssembly, for the browser: checkers for Structured Text, MicroPython, C and C++, and a runner for the compilers",
   "type": "module",
   "license": "Apache-2.0 OR MIT",
   "exports": {
@@ -15,8 +15,7 @@
     "./cpp": "./src/cpp.js",
     "./wasi": "./src/wasi.js",
     "./identity": "./src/identity.js",
-    "./cache": "./src/cache.js",
-    "./build": "./src/build.js"
+    "./cache": "./src/cache.js"
   },
   "files": [
     "src",

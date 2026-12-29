@@ -38,8 +38,8 @@ which is put together from their releases and tested as one.**
 | | The tool test | The toolchain test |
 |---|---|---|
 | Tests | the `.wasm` files just built | those, with every other tool's released files |
-| How | against the tool's own native release: the same output for the same input | whole programs - Structured Text, Python, both - built, run, and their results checked |
-| Runs in | a browser's kind of engine (Node) and the server's runner (`wasm-tool/`) | the same two |
+| How | against the tool's own native release: the same output for the same input | small PLC programs - Structured Text, C, Python - built, run, and their results checked |
+| Runs in | a browser's kind of engine (Node) | the same |
 | Needs | nothing of the other tools | no compiling of any tool |
 | When it passes | the tool's release is published, a pre-release | the toolchain's may be: a full release |
 
@@ -56,29 +56,23 @@ What follows from it:
 Two things start it (`.github/workflows/toolchain.yml`):
 
 1. **A tool's new release**, when its workflow has published it.
-2. **A change of this repository's own code** (`wasmplc-build/`, `modkit/`,
-   `wasm-tool/`, `js/`, what puts the toolchain together). No tool's release
-   covers it, and this is its test.
+2. **A change of what puts them together, tests them, or loads them in a page**
+   (`build.sh`, `tools/`, `test/`, `js/`). No tool's release covers it.
 
 ```
-  the tools' releases                  this repository's own code
-  (all but LLVM's, which only          (wasmplc-build, modkit,
-  the tools are linked from)           wasm-tool, js)
-          |                                     |
-          | downloaded,                         | compiled
-          | hashes checked                      |
-          +------------------+------------------+
+  the tools' releases (all but LLVM's, which only the tools are linked from)
+                             |
+                             | downloaded, hashes checked
                              v
                     build.sh, into dist/
                              |
                              v
-             the toolchain test (test/toolchain.sh)
-   18 programs in Structured Text, C, and Structured Text with Python:
-     built in a page's kind of engine and as a server builds them,
-     the same bytes; run, and what they compute is checked
-   their machine code for each controller: the same in both
+             the toolchain test (test/toolchain.mjs)
+   the checkers find an error, and none in what is right
+   PLC programs in Structured Text, C and Python: built by calling
+     the tools, run, and what they compute is checked
+   their machine code for each controller
    a Rust program, linked by cc, and run
-   the checkers, and this repository's own tests
                              |
                 fails <------+------> passes
                   |                     |
@@ -91,10 +85,9 @@ files the pull request tested, `dist/` with the tools' licences
 (`tools/package-toolchain.sh`), and `manifest.json` in it names the releases it
 is made of. At the same version it is tested, and nothing is published.
 
-**What it does not cover.** Nothing here runs on a controller. The tests of
-`wasmplc-build` that run programs on the Linux runtime's scan engine, or read
-the server's catalog, need those repositories beside this one and are not run by
-it. matiec's are not either: it is a separate tool, not shipped here.
+**What it does not cover.** How a project is built, and that a server's Wasmtime
+runs these files as Node does, is tested where that is, in the engineering
+server's repository, with the released files. Nothing here runs on a controller.
 
 ## The tools
 
@@ -108,16 +101,12 @@ it. matiec's are not either: it is a separate tool, not shipped here.
 | `wamrc` | WasmPLC's WAMR fork |
 | `rustc`: the compiler and the libraries | Rust |
 
-`wasmplc-build`, the module kit, the runner and `js/` are this repository's
-own code, not a tool built from another's release: the toolchain test is their test.
-
 **MicroPython's compiler and its VM are one release.** `mpy-cross` writes a
 program's bytecode, and the VM that runs it is C, which `cc` compiles into that
 program. Of two versions they may not fit, and MicroPython notices only when
 its bytecode format has another number. So `micropython/build.sh` makes both
 from the same commit, the tool test runs the one's bytecode on the other, and
-they are published together. A new MicroPython is then one new release. The
-VM that `objects.pack` has compiled already is compiled from it. A program
+they are published together. A new MicroPython is then one new release. A program
 already on a controller has its own VM in it and is not touched; it gets the
 new one when it is built again.
 
@@ -159,6 +148,34 @@ and then disagreed with the compiler.
 - **`cc`'s tool test** is against LLVM's own release of the same version for
   Linux. For WebAssembly the fork changes nothing, so both must give the same
   bytes, and no second LLVM is built to compare with.
+
+### Why a fork of LLVM
+
+Every processor `wamrc` compiles for but one has its backend in standard
+LLVM. **Xtensa** is Cadence/Tensilica's configurable core, which
+Espressif licenses for the ESP32, S2 and S3. Its backend is written and
+maintained by Espressif in their fork of LLVM - the one their own ESP-IDF
+Clang uses - and has been moving upstream piece by piece. LLVM 22.1.8 has
+part of it, not enough for an ESP32-S3: every program stopped at "fixup
+value must be 4-byte aligned" (2026-12-23). It is still marked
+**experimental**: it is built only when asked
+(`LLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa`).
+
+`wamrc` links WasmPLC's fork, `github.com/wasmplc/llvm-project`, branch
+`wasmplc/llvmorg-22.1.8`: LLVM 22.1.8, the one `cc` is
+linked from too, and on it
+
+1. **Espressif's Xtensa backend**, from their `esp-22.1.4_20260825`.
+   Their changes to what every target shares are left out, so the code
+   for the other CPUs is standard LLVM's.
+2. **A fix for constants on Xtensa.** LLVM 22 and Espressif's own fork
+   load some constants from the place next to theirs once a program's code
+   passes 16 KB. Nothing is reported; the program runs with wrong numbers,
+   or stops.
+
+It is standard LLVM **plus** Xtensa, so one `wamrc` built against it covers every
+processor. There is no fork per platform; Espressif's RISC-V chips (C3, C6, H2,
+P4) need none.
 
 ### The two releases of LLVM
 

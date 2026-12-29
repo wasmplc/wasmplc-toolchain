@@ -3,7 +3,7 @@
 # the ones it was compiled for, and the legacy exception form where a
 # browser without exnref has to run it.
 #
-#   test/features.sh <checkers dir>    (build.sh's target/checkers)
+#   test/features.sh <folder>    with a folder of each tool in it: micropython, clang, ...
 #
 # Why: wasm-opt --all-features gave mpy-cross and cc typed function
 # references, which Safari before 18.0 cannot parse; an iPhone on iOS 17
@@ -18,7 +18,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 . "$HERE/tools/wasm-features.sh"
-B=${1:?the checkers dir}
+B=${1:?the folder of the tools}
 WASM_OPT="$HERE/tools/wasm-opt-pinned.sh"
 EH="--enable-exception-handling"
 failed=0

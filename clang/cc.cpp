@@ -124,7 +124,7 @@ int main(int argc, char **argv) {
   std::unique_ptr<driver::Compilation> compilation(driver.BuildCompilation(args));
   if (!compilation || diags.hasErrorOccurred())
     return 1;
-  // Which clang: wasmplc-build asks (modkit/src/wasm_cc.rs).
+  // Which clang: who builds a program with it asks.
   if (compilation->getArgs().hasArg(options::OPT__version))
     llvm::outs() << "WasmPLC's LLVM " WASMPLC_LLVM "\n";
   // -### and the like: said, and nothing run.

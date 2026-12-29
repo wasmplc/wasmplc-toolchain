@@ -61,7 +61,7 @@ jobs:
           built="$(tools/ci-built.sh cc.yml "cc-v$VERSION-wasm-build$BUILD" cc \
             sources/llvm-project sources/micropython clang llvm tools/wasi-sdk.sh tools/source.sh tools/pack.mjs \
             tools/optimized.sh tools/wasm-opt-pinned.sh tools/wasm-features.sh tools/npm.sh tools/package-part.sh tools/licenses \
-            package.json package-lock.json js/src wasm-tool wasmplc-build modkit Cargo.lock rust-toolchain.toml test/cc.mjs test/features.sh)"
+            package.json package-lock.json js/src test/cc.mjs test/features.sh)"
           # Its own release starts this again when it is there.
           if [ -z "$built" ] && ! gh release view "$LLVM_RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             built=waits
@@ -83,8 +83,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: The Rust of rust-toolchain.toml
-        run: rustup toolchain install
 
       - name: LLVM's own release of the version, and MicroPython's VM, for the test
         run: |
@@ -112,13 +110,11 @@ jobs:
           cd "$RUNNER_TEMP/part/clang"
           "$GITHUB_WORKSPACE/tools/ci-run.sh" "$GITHUB_WORKSPACE/tools/package-part.sh" cc=llvm-project "$VERSION" "$BUILD" "$RUNNER_TEMP/release" \
             cc.wasm checker.wasm sysroot.tar sysroot.pack
-      - name: The server's runner
-        run: cargo build --locked --release -p wasmplc-wasm-tool
 
       - name: "Tool test: against LLVM's own release"
         run: |
           tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/cc.mjs "$RUNNER_TEMP/part/clang" \
-            "$RUNNER_TEMP/native/bin" "$RUNNER_TEMP/vm/micropython_embed" target/release/wasmplc-wasm-tool
+            "$RUNNER_TEMP/native/bin" "$RUNNER_TEMP/vm"
       - name: "Tool test: nothing an older browser cannot read"
         run: tools/ci-run.sh test/features.sh "$RUNNER_TEMP/part"
 

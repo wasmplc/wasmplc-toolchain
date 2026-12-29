@@ -55,7 +55,7 @@ jobs:
           built="$(tools/ci-built.sh wasm-opt.yml "wasm-opt-v$VERSION-wasm-build$BUILD" wasm-opt \
             sources/binaryen sources/llvm-project wasm-opt llvm/env.sh tools/wasi-sdk.sh tools/source.sh \
             tools/optimized.sh tools/wasm-opt-pinned.sh tools/wasm-features.sh tools/package-part.sh tools/licenses \
-            package.json package-lock.json js/src wasm-tool wasmplc-build modkit Cargo.lock rust-toolchain.toml test/wasm-opt.mjs)"
+            package.json package-lock.json js/src test/wasm-opt.mjs)"
           case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
           echo "built=$built" >> "$GITHUB_OUTPUT"
 
@@ -73,8 +73,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: The Rust of rust-toolchain.toml
-        run: rustup toolchain install
       - name: Ninja
         run: command -v ninja || { sudo apt-get update -q && sudo apt-get install -qy ninja-build; }
 
@@ -92,13 +90,11 @@ jobs:
         run: tools/ci-run.sh wasm-opt/build.sh "$RUNNER_TEMP/wasm-opt"
       - name: Pack
         run: tools/ci-run.sh tools/package-part.sh wasm-opt=binaryen "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/wasm-opt/*.wasm
-      - name: The server's runner
-        run: cargo build --locked --release -p wasmplc-wasm-tool
 
       - name: "Tool test: against Binaryen's own release"
         run: |
           tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/wasm-opt.mjs "$RUNNER_TEMP/wasm-opt" \
-            "$RUNNER_TEMP/native/bin/wasm-opt" target/release/wasmplc-wasm-tool
+            "$RUNNER_TEMP/native/bin/wasm-opt"
 
       - uses: actions/upload-artifact@v6
         with:

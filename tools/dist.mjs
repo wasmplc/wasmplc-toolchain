@@ -1,6 +1,5 @@
-// dist/, from the tools' releases and what build.sh made: each file named by
-// its content, and manifest.json, by which a browser (js/src/) and a server
-// (wasm-tool/src/named.rs) find them:
+// dist/, from the tools' releases: each file named by its content, and
+// manifest.json, by which a browser and a server find them:
 //
 //   {format: 2,
 //    releases: {tool: its release here},
@@ -8,7 +7,7 @@
 //    build: {files: {name: {file, size, sha256}}, identity},
 //    rust: {files: {...}, identity}}
 //
-//   node tools/dist.mjs <releases> <build.sh's files> <out>
+//   node tools/dist.mjs <releases> <out>
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +15,7 @@ import { join } from "node:path";
 import { identityOf } from "../js/src/identity.js";
 import { stamped } from "./identity.mjs";
 
-const [releases, made, out] = process.argv.slice(2);
+const [releases, out] = process.argv.slice(2);
 const TOOLS = ["cc", "iecf", "micropython", "rustc", "wamrc", "wasm-opt"];
 const release = Object.fromEntries(TOOLS.map((tool) => [tool, JSON.parse(readFileSync(join(releases, tool, "manifest.json"), "utf8"))]));
 
@@ -45,10 +44,20 @@ for (const [name, tool, file, compiler] of [["iecf", "iecf", "iecf.wasm"], ["mic
 }
 
 const files = {};
-for (const name of ["wasmplc-build", "cc", "iecf", "mpy-cross", "mpy-cross-legacy", "wamrc", "wasm-opt", "wasm-opt-legacy"])
-  // iecf's compiler beside its checker
-  files[name] = put(name === "iecf" ? "iecf-cli" : name, "wasm", readFileSync(join(made, `${name}.wasm`)));
-for (const name of ["sysroot", "sources", "objects"]) files[name] = put(name, "pack", readFileSync(join(made, `${name}.pack`)));
+for (const [name, tool, file] of [
+  ["cc", "cc", "cc.wasm"],
+  ["iecf", "iecf", "iecf-cli.wasm"], // (iecf.wasm is its checker)
+  ["mpy-cross", "micropython", "mpy-cross.wasm"],
+  ["mpy-cross-legacy", "micropython", "mpy-cross-legacy.wasm"],
+  ["wamrc", "wamrc", "wamrc.wasm"],
+  ["wasm-opt", "wasm-opt", "wasm-opt.wasm"],
+  ["wasm-opt-legacy", "wasm-opt", "wasm-opt-legacy.wasm"],
+  ["sysroot", "cc", "sysroot.pack"],
+  ["micropython-vm", "micropython", "micropython-vm.tar"],
+]) {
+  const [stem, ending] = file.split(".");
+  files[name] = put(stem, ending, released(tool, file));
+}
 
 const of = (tool) => ({ compiler: tool, version: release[tool].version, commit: release[tool].commit });
 const manifest = {

@@ -1,9 +1,12 @@
 # wasmplc-toolchain
 
-WasmPLC's toolchain, built to WebAssembly: one set of compilers, which an
-engineering server and a web browser (or Node) both run, with no native
-tools: checkers for Structured Text, MicroPython, C and C++, and a complete
-build of Structured Text and MicroPython programs to WebAssembly.
+WasmPLC's toolchain: compilers, and checkers for Structured Text, MicroPython, C
+and C++, each built to WebAssembly once. An engineering server and a web browser
+(or Node) run the same files, with no native tools.
+
+It knows nothing of PLC projects. What a project is, and how these tools are
+called to make it a program, is the engineering server's; here are only small
+programs that test the tools together (`test/plc/`).
 
 | Language | Checker | Corresponds to | Size |
 |---|---|---|---:|
@@ -32,32 +35,16 @@ on its line.
 
 ## What is here
 
-- **`wasmplc-build/`** - the build: a project's Structured Text (through
-  iecf or matiec), Python tasks or C made a WasmPLC program, and its
-  native code. One program, `wasmplc-build`: an engineering server runs it
-  natively, a browser runs it as WebAssembly (`build.sh` builds that).
-  With it the C it compiles beside a program, MicroPython's port (`mpy/`),
-  the examples and `plctest.py`. Its own book: `wasmplc-build/README.md`,
-  `IECF.md`, `PYTHON.md`, `MATIEC.md`, `WAMRC.md`.
-- **`modkit/`** - the module kit the build compiles with: the one way `cc`
-  is called (`wasm_cc`), a program's custom
-  sections, the process-image layout, and the `libm` and `printf` a program
-  without a C library links.
-- **`wasm-tool/`** - the runner of the compilers built to WebAssembly, for
-  a server: `cc`, `iecf`, `mpy-cross` and `wasm-opt` there are links to it.
 - **`llvm/`** - LLVM built to WebAssembly, once: what `clang/`, `wamrc/` and
   `rust/` link from.
-- **`iecf/`, `micropython/`, `clang/`, `wamrc/`, `rust/`** - each
-  compiler built to WebAssembly; **`js/`** - what a browser loads them with.
+- **`iecf/`, `micropython/`, `clang/`, `wasm-opt/`, `wamrc/`, `rust/`** - each
+  compiler built to WebAssembly. `micropython/vm/` has the settings that
+  MicroPython's VM, the C a program with Python is compiled with, is made for.
+- **`js/`** - what a page loads and runs them with.
+- **`test/`** - each tool's own test, and the test of all together, with its
+  small PLC programs in `test/plc/`.
 
-The first three were the engineering server's (`toolchain/`, `wasm-tool/`)
-and wasmplc-core's (`modkit/`) until 2026-12-26. The build is from this
-repository and its submodules alone. Its tests need more: they run what they build on the Linux
-runtime's scan engine (`wasmplc-runtime-linux/build.sh`) and read the
-server's catalog (`wasmplc-server` beside this repository, or
-`WASMPLC_SERVER_DIR`). `cargo test` at the root runs the three crates'
-tests (a workspace; `iecf/` is one of its own, which loads only with
-`sources/iecf` fetched).
+The toolchain is built from this repository and its submodules alone.
 
 ## Identity
 
@@ -81,16 +68,10 @@ browser's Cache Storage. Its file name carries its content hash
 (`micropython-f103c435876a.wasm`), so it can be served immutable; a new
 version replaces the old one, and a checker unused for 90 days is dropped.
 
-## The build
-
-wasmplc-build, compiled for WASI, with the tools it runs. Where it would
-start a tool, it calls the host (the `wasmplc_host` import), and
-`js/src/build.js` runs that tool's WebAssembly build on the same files,
-kept in memory:
+## The compilers
 
 | Tool | WebAssembly build | Size |
 |---|---|---:|
-| `wasmplc-build` | wasmplc-build, for wasm32-wasip1 | 4.9 MB |
 | `iecf` | iecf's command-line compiler, for wasm32-wasip1 | 3.7 MB |
 | `mpy-cross` | MicroPython's compiler, whole (`micropython/build.sh`) | 330 KB |
 | `cc` | clang with the WebAssembly code generator, and lld's wasm linker (`clang/cc.cpp`) | 43 MB (15.3 MB gzipped) |
@@ -104,58 +85,36 @@ What it makes is what LLVM's own release of the version makes, byte for byte
 (`test/cc.mjs`). Until 2026-12-28 it was `zig cc`, with a table of the calls it knew.
 
 An `.aot` file made here is the native `wamrc`'s to the byte
-(`test/wamrc.mjs`). There is none for the target `host`: a browser has no such
-machine.
+(`test/wamrc.mjs`).
 
-**An engineering server runs the same files** in Wasmtime, from the same
-folder: `dist/` is the one layout, and `wasm-tool/` finds each compiler by
-`manifest.json` as a browser does (`wasmplc-wasm-tool --unpack` lays out
-the `sysroot` pack beside itself, which `cc` reads as files). Everything
+**An engineering server runs the same files**, in Wasmtime: `dist/` is the one
+layout, and both find each file by `manifest.json`. Everything
 here that throws does so in Wasm 3.0's form (`exnref`), the only one Wasmtime
 runs; `mpy-cross` and `wasm-opt` have a `-legacy` file too, for a browser
-without it (Safari before 18.4).
-
-**A program is the native build's to the byte**, Structured Text and
-MicroPython (`test/toolchain.mjs`), when both are given the same
-`SOURCE_DATE_EPOCH`: the time a program says it was built is the one thing
-in it that is not the same for the same source. `build(..., { env: {
-SOURCE_DATE_EPOCH: "1767225600" } })` sets it.
-
-A MicroPython program is built with MicroPython's setjmp/longjmp as
-WebAssembly exceptions, as wasmplc-build builds every program with Python
-tasks, and optimized by Binaryen's `-Os`. The exceptions are in Wasm 3.0's
-form (`try_table`, `exnref`) by default since 2026-12-22, and in the legacy
-form (`try`, `delegate`) for a project that says `"exceptions": "legacy"`
-or is built with `--exceptions legacy`. Node 22 runs Wasm 3.0 exceptions only with
+without it (Safari before 18.4). Node 22 runs Wasm 3.0 exceptions only with
 `--experimental-wasm-exnref` (Node 24 without), so the tests that run a
-program pass it. A page needs `wasm-opt` only for a program with Python tasks
-or a debug build.
+program pass it.
 
-Three packs hold the files the tools read (`tools/pack.mjs`):
+Two files hold what a compiler reads:
 
 - `sysroot`: clang's headers, the C library, and the C++ headers the checker
-  has (`/cc`; `clang/sysroot.mjs`)
-- `sources`: the C wasmplc-build compiles beside a program, with the
-  embedded MicroPython (`/src`)
-- `objects`: the MicroPython VM and libm, compiled (`tools/prebuild.mjs`
-  runs the build once and keeps what it kept), so a first build compiles
-  only the program: about half a second for a MicroPython program
+  has, at `/cc` (`clang/sysroot.mjs`; a pack, `tools/pack.mjs`);
+- `micropython-vm`: MicroPython's VM in C, and a second one for a debugger, with
+  the settings they were generated for (`micropython/vm/`; a tar archive).
 
-A WasmPLC server gives its Workbench these files to build with on the
-user's computer, from `dist/` as it is: each file named by its content,
-with the `manifest.json`.
+To build a program, call them one after another, as `test/plc/build.mjs` does
+for its three.
 
 ## Building
 
 ```sh
-./build.sh            # -> dist/<name>-<hash>.wasm|.pack, dist/manifest.json
-test/toolchain.sh     # the toolchain test, of what is in dist/
+./build.sh            # -> dist/<name>-<hash>.wasm|.pack|.tar, dist/manifest.json
+node --experimental-wasm-exnref test/toolchain.mjs     # the toolchain test, of dist/
 ```
 
-`build.sh` downloads the tools' releases (kept in `target/releases`), and
-compiles only this repository's own code: about two minutes, with rustup, a C
-compiler and Node 22. It compiles no tool. The toolchain test takes about seven
-(what it does: `RELEASES.md`).
+`build.sh` downloads the tools' releases (kept in `target/releases`) and compiles
+nothing: it needs Node 22 and curl. The toolchain test takes about two minutes,
+and rustup for the Rust it compares with (what it does: `RELEASES.md`).
 
 One tool is built by its own folder's script, as its workflow does it
 (`iecf/build.sh <dir>`, `clang/build.sh <dir>`, ...), and tested alone by its
@@ -302,22 +261,16 @@ const checker = await loadChecker(manifest, "micropython", { base: "/checkers/",
 checker?.check({ "main.py": text }); // [{ file, line, column, severity, message }]
 ```
 
-And the build:
+A compiler is run as a command, on files in memory:
 
 ```js
-import { build, newFs, addPack } from "@wasmplc/toolchain/build";
-const fs = newFs();
-for (const pack of [sysroot, sources, objects]) addPack(fs, pack); // Uint8Arrays
-fs.files.set("work/main.st", new TextEncoder().encode(source));
-const { code, stdout } = build(tools, fs, ["st", "/work/main.st", "-o", "/work/main.wasm"]);
-fs.files.get("work/main.wasm");
+import { runWasi } from "@wasmplc/toolchain/wasi";
+const { code, stderr, out } = runWasi(cc, ["-O2", "main.c", "-o", "main.wasm"], { ...sysroot, "main.c": source }, { root: true });
+out["main.wasm"];
 ```
-
-`tools` holds the compiled modules (`WebAssembly.Module`): `build`, `cc`,
-`iecf`, `mpyCross` and `wasmOpt`.
 
 `loadChecker` goes through the cache and returns null when the checker does
 not match `server`, the identity of the toolchain it should correspond to.
 The parts are usable alone: `cache.js`, `identity.js`, `wasi.js` (the little
 of WASI the command-line tools ask for, from memory), `iecf.js`,
-`micropython.js`, `c.js`, `cpp.js` and `build.js`.
+`micropython.js`, `c.js` and `cpp.js`.
