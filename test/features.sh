@@ -68,7 +68,7 @@ if [ -d "$B/micropython" ]; then
   both "$B/micropython/mpy-cross.wasm" $WASM_FEATURES_GENERIC $EH
 fi
 if [ -d "$B/clang" ]; then
-  both "$B/clang/checker.wasm" $WASM_FEATURES_LIME1
+  both "$B/clang/cc-check.wasm" $WASM_FEATURES_LIME1
   both "$B/clang/cc.wasm" $WASM_FEATURES_LIME1
 fi
 if [ -d "$B/wamrc" ]; then both "$B/wamrc/wamrc.wasm" $WASM_FEATURES_LIME1; fi
