@@ -18,7 +18,7 @@ export interface Manifest {
   checkers: Record<string, { file: string; size: number; sha256: string; identity: Identity }>;
 }
 
-/** C and C++ have one file, `clang` in the manifest. */
+/** C and C++ have one file, `cc` in the manifest. */
 export type CheckerName = "iecf" | "micropython" | "c" | "cpp";
 
 export interface Checker {

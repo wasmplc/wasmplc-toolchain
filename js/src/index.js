@@ -26,10 +26,11 @@ export { cachedResponse, identityOf, sameCompiler, runWasi, loadIecf, checkMicro
  * @param {{ base?: string, server?: { compiler: string, version: string, commit?: string } }} [how]
  */
 export async function loadChecker(manifest, name, { base = "", server } = {}) {
-  // C and C++ have one: clang.
-  const entry = manifest.checkers[name === "c" || name === "cpp" ? "clang" : name];
+  // Each is its compiler's name and -check; C and C++ have one, cc-check.
+  const tool = name === "c" || name === "cpp" ? "cc" : name;
+  const entry = manifest.checkers[tool];
   if (!entry) throw new Error(`no checker '${name}'`);
-  const module = await WebAssembly.compileStreaming(await cachedResponse(entry === manifest.checkers.clang ? "clang" : name, base + entry.file));
+  const module = await WebAssembly.compileStreaming(await cachedResponse(`${tool}-check`, base + entry.file));
   const identity = identityOf(module);
   if (server && !sameCompiler(identity, server)) return null;
   if (name === "iecf") {

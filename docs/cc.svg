@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1115 292" width="1115" height="292" role="img" aria-label="cc's part">
+<!-- drawn by docs/draw.mjs: change it there -->
+<style>
+text{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px}
+.t{font-size:22px;font-weight:700}
+.h{font-size:15px;font-weight:700}
+.d{font-size:13px}
+.b{font-weight:600}
+.on{font-weight:700}
+.m{font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:13.5px;font-weight:600}
+.ln{stroke-width:1.5;fill:none}
+.f-bg{fill:#ffffff}
+.f-dim{fill:#5a6875}
+.f-lane{fill:#f5f7f9}
+.f-src{fill:#e6ebf0}
+.f-heavybg{fill:#fdeee4}
+.f-filebg{fill:#e0f3f0}
+.s-edge{stroke:#d5dce4}
+.s-heavy{stroke:#b4490f}
+text{fill:#16202b}
+.d{fill:#5a6875}
+.f{fill:#0b6b61}
+.hv{fill:#b4490f}
+.on{fill:#ffffff}
+.ln{stroke:#5a6875}
+@media (prefers-color-scheme:dark){
+.f-bg{fill:#12181f}
+.f-dim{fill:#9babb9}
+.f-lane{fill:#1a222b}
+.f-src{fill:#2a3541}
+.f-heavybg{fill:#38241a}
+.f-filebg{fill:#15332f}
+.s-edge{stroke:#33404d}
+.s-heavy{stroke:#f0965a}
+text{fill:#e8eef4}
+.d{fill:#9babb9}
+.f{fill:#5cc9ba}
+.hv{fill:#f0965a}
+.on{fill:#0d1318}
+.ln{stroke:#9babb9}
+}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="f-dim"/></marker></defs>
+<rect x="0.5" y="0.5" width="1114" height="291" rx="14" class="f-bg s-edge"/>
+<text x="24" y="38" class="t">cc's part</text>
+<text x="24" y="62" class="d">One compiler and one checker for C and C++. Released, when its test passes, as cc-v&lt;version>-wasm-build&lt;n>.</text>
+<text x="24" y="90" class="d b">Source</text>
+<rect x="24" y="137" width="229" height="44" rx="8" class="f-heavybg s-heavy"/>
+<text x="37" y="156" class="b hv">LLVM's libraries</text>
+<text x="37" y="172" class="d">archive 1 of their release</text>
+<rect x="24" y="195" width="229" height="44" rx="8" class="f-src"/>
+<text x="37" y="214" class="b">wasi-sdk</text>
+<text x="37" y="230" class="d">clang, the C and C++ libraries</text>
+<text x="293" y="90" class="d b">Built by</text>
+<rect x="293" y="166" width="139" height="44" rx="8" class="f-bg s-edge"/>
+<text x="306" y="193" class="b">clang/build.sh</text>
+<text x="472" y="90" class="d b">Files</text>
+<rect x="472" y="108" width="276" height="44" rx="8" class="f-filebg"/>
+<text x="485" y="127" class="m f">cc.wasm</text>
+<text x="485" y="143" class="d">compiler and linker: clang, lld</text>
+<rect x="472" y="166" width="276" height="44" rx="8" class="f-filebg"/>
+<text x="485" y="185" class="m f">cc-check.wasm</text>
+<text x="485" y="201" class="d">checker: clang's front end</text>
+<rect x="472" y="224" width="276" height="44" rx="8" class="f-filebg"/>
+<text x="485" y="243" class="m f">sysroot.tar, sysroot.pack</text>
+<text x="485" y="259" class="d">headers and libraries: all; a build's</text>
+<text x="788" y="90" class="d b">The tool test</text>
+<rect x="788" y="166" width="303" height="44" rx="8" class="f-bg s-edge"/>
+<text x="801" y="185" class="b">test/cc.mjs</text>
+<text x="801" y="201" class="d">same bytes, same errors as LLVM's release</text>
+<path class="ln" d="M255 159H273V188H289" marker-end="url(#a)"/>
+<path class="ln" d="M255 217H273V188H289" marker-end="url(#a)"/>
+<path class="ln" d="M434 188H452V130H468" marker-end="url(#a)"/>
+<path class="ln" d="M750 130H768V188H784" marker-end="url(#a)"/>
+<path class="ln" d="M434 188H468" marker-end="url(#a)"/>
+<path class="ln" d="M750 188H784" marker-end="url(#a)"/>
+<path class="ln" d="M434 188H452V246H468" marker-end="url(#a)"/>
+<path class="ln" d="M750 246H768V188H784" marker-end="url(#a)"/>
+</svg>

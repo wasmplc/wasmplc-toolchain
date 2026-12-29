@@ -71,7 +71,7 @@ text{fill:#e8eef4}
 <text x="632" y="193" class="d" text-anchor="start">C and C++ compiler, linker</text>
 <text x="964" y="185" class="d" text-anchor="end">43 MB</text>
 <rect x="620" y="208" width="356" height="40" rx="8" class="f-filebg"/>
-<text x="632" y="225" class="m f" text-anchor="start">clang.wasm</text>
+<text x="632" y="225" class="m f" text-anchor="start">cc-check.wasm</text>
 <text x="632" y="241" class="d" text-anchor="start">C and C++ checker</text>
 <text x="964" y="233" class="d" text-anchor="end">23 MB</text>
 <rect x="620" y="256" width="356" height="40" rx="8" class="f-filebg"/>
@@ -108,11 +108,11 @@ text{fill:#e8eef4}
 <path class="ln" d="M594 502.0L614 502.0" marker-end="url(#a)"/>
 <path class="ln" d="M594 550.0L614 550.0" marker-end="url(#a)"/>
 <rect x="620" y="482.0" width="356" height="40" rx="8" class="f-filebg"/>
-<text x="632" y="499.0" class="m f" text-anchor="start">iecf.wasm</text>
+<text x="632" y="499.0" class="m f" text-anchor="start">iecf-check.wasm</text>
 <text x="632" y="515.0" class="d" text-anchor="start">Structured Text checker</text>
 <text x="964" y="507.0" class="d" text-anchor="end">1.9 MB</text>
 <rect x="620" y="530.0" width="356" height="40" rx="8" class="f-filebg"/>
-<text x="632" y="547.0" class="m f" text-anchor="start">iecf-cli.wasm</text>
+<text x="632" y="547.0" class="m f" text-anchor="start">iecf.wasm</text>
 <text x="632" y="563.0" class="d" text-anchor="start">Structured Text compiler</text>
 <text x="964" y="555.0" class="d" text-anchor="end">3.7 MB</text>
 <rect x="16" y="590" width="968" height="112" rx="10" class="f-lane"/>
@@ -126,7 +126,7 @@ text{fill:#e8eef4}
 <path class="ln" d="M594 622.0L614 622.0" marker-end="url(#a)"/>
 <path class="ln" d="M594 670.0L614 670.0" marker-end="url(#a)"/>
 <rect x="620" y="602.0" width="356" height="40" rx="8" class="f-filebg"/>
-<text x="632" y="619.0" class="m f" text-anchor="start">micropython.wasm</text>
+<text x="632" y="619.0" class="m f" text-anchor="start">micropython-check.wasm</text>
 <text x="632" y="635.0" class="d" text-anchor="start">Python checker</text>
 <text x="964" y="627.0" class="d" text-anchor="end">0.2 MB</text>
 <rect x="620" y="650.0" width="356" height="40" rx="8" class="f-filebg"/>

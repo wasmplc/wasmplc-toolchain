@@ -29,7 +29,7 @@ function updateUsed(change) {
 /**
  * The checker's file, from the cache when it is there, else downloaded
  * and kept. Hand it to WebAssembly.compileStreaming.
- * @param {string} name the file's name without its hash: a checker ("iecf", "micropython", "clang") or another file ("build/cc")
+ * @param {string} name the file's name without its hash: a checker ("iecf-check", "cc-check") or another file ("build/cc")
  * @param {string} url its file, named `<name>-<hash>.wasm`
  */
 export async function cachedResponse(name, url) {
@@ -41,7 +41,7 @@ export async function cachedResponse(name, url) {
     // A file kept without a date (kept before dates were) counts as used now.
     const keys = await cache.keys();
     // Another version of this file: the same name, then a content hash
-    // ("iecf" is not "iecf-cli"; a name may have a directory, "build/cc").
+    // ("iecf" is not "iecf-check"; a name may have a directory, "build/cc").
     const version = new RegExp(`/${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-[0-9a-f]+\\.\\w+$`);
     const gone = [];
     updateUsed((used) => {

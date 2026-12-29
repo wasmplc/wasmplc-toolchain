@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 914 292" width="914" height="292" role="img" aria-label="wamrc's part">
+<!-- drawn by docs/draw.mjs: change it there -->
+<style>
+text{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px}
+.t{font-size:22px;font-weight:700}
+.h{font-size:15px;font-weight:700}
+.d{font-size:13px}
+.b{font-weight:600}
+.on{font-weight:700}
+.m{font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:13.5px;font-weight:600}
+.ln{stroke-width:1.5;fill:none}
+.f-bg{fill:#ffffff}
+.f-dim{fill:#5a6875}
+.f-lane{fill:#f5f7f9}
+.f-src{fill:#e6ebf0}
+.f-heavybg{fill:#fdeee4}
+.f-filebg{fill:#e0f3f0}
+.s-edge{stroke:#d5dce4}
+.s-heavy{stroke:#b4490f}
+text{fill:#16202b}
+.d{fill:#5a6875}
+.f{fill:#0b6b61}
+.hv{fill:#b4490f}
+.on{fill:#ffffff}
+.ln{stroke:#5a6875}
+@media (prefers-color-scheme:dark){
+.f-bg{fill:#12181f}
+.f-dim{fill:#9babb9}
+.f-lane{fill:#1a222b}
+.f-src{fill:#2a3541}
+.f-heavybg{fill:#38241a}
+.f-filebg{fill:#15332f}
+.s-edge{stroke:#33404d}
+.s-heavy{stroke:#f0965a}
+text{fill:#e8eef4}
+.d{fill:#9babb9}
+.f{fill:#5cc9ba}
+.hv{fill:#f0965a}
+.on{fill:#0d1318}
+.ln{stroke:#9babb9}
+}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="f-dim"/></marker></defs>
+<rect x="0.5" y="0.5" width="913" height="291" rx="14" class="f-bg s-edge"/>
+<text x="24" y="38" class="t">wamrc's part</text>
+<text x="24" y="62" class="d">No other build of our WAMR to compare with, so the test has a Linux one made. Released as wamrc-v&lt;version>-wasm-build&lt;n>.</text>
+<text x="24" y="90" class="d b">Source</text>
+<rect x="24" y="108" width="202" height="44" rx="8" class="f-heavybg s-heavy"/>
+<text x="37" y="127" class="b hv">LLVM's libraries</text>
+<text x="37" y="143" class="d">archive 1, WebAssembly</text>
+<rect x="24" y="166" width="202" height="44" rx="8" class="f-src"/>
+<text x="37" y="185" class="b">WAMR, our fork</text>
+<text x="37" y="201" class="d">sources/wasm-micro-runtime</text>
+<rect x="24" y="224" width="202" height="44" rx="8" class="f-heavybg s-heavy"/>
+<text x="37" y="243" class="b hv">LLVM's libraries</text>
+<text x="37" y="259" class="d">archive 3, Linux</text>
+<text x="266" y="90" class="d b">Built by</text>
+<rect x="266" y="137" width="139" height="44" rx="8" class="f-bg s-edge"/>
+<text x="279" y="164" class="b">wamrc/build.sh</text>
+<rect x="266" y="195" width="139" height="44" rx="8" class="f-bg s-edge"/>
+<text x="279" y="222" class="b">wamrc/linux.sh</text>
+<text x="445" y="90" class="d b">Files</text>
+<rect x="445" y="137" width="169" height="44" rx="8" class="f-filebg"/>
+<text x="458" y="156" class="m f">wamrc.wasm</text>
+<text x="458" y="172" class="d">.wasm to machine code</text>
+<rect x="445" y="195" width="169" height="44" rx="8" class="f-lane s-edge"/>
+<text x="458" y="214" class="b">a Linux wamrc</text>
+<text x="458" y="230" class="d">for the test only</text>
+<text x="654" y="90" class="d b">The tool test</text>
+<rect x="654" y="166" width="236" height="44" rx="8" class="f-bg s-edge"/>
+<text x="667" y="185" class="b">test/wamrc.mjs</text>
+<text x="667" y="201" class="d">both make the same machine code</text>
+<path class="ln" d="M228 130H252V159H262" marker-end="url(#a)"/>
+<path class="ln" d="M228 188H238V159H262" marker-end="url(#a)"/>
+<path class="ln" d="M228 188H238V217H262" marker-end="url(#a)"/>
+<path class="ln" d="M228 246H252V217H262" marker-end="url(#a)"/>
+<path class="ln" d="M407 159H441" marker-end="url(#a)"/>
+<path class="ln" d="M407 217H441" marker-end="url(#a)"/>
+<path class="ln" d="M616 159H634V188H650" marker-end="url(#a)"/>
+<path class="ln" d="M616 217H634V188H650" marker-end="url(#a)"/>
+</svg>

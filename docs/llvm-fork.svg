@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1053 292" width="1053" height="292" role="img" aria-label="One LLVM under three tools">
+<!-- drawn by docs/draw.mjs: change it there -->
+<style>
+text{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px}
+.t{font-size:22px;font-weight:700}
+.h{font-size:15px;font-weight:700}
+.d{font-size:13px}
+.b{font-weight:600}
+.on{font-weight:700}
+.m{font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:13.5px;font-weight:600}
+.ln{stroke-width:1.5;fill:none}
+.f-bg{fill:#ffffff}
+.f-dim{fill:#5a6875}
+.f-lane{fill:#f5f7f9}
+.f-src{fill:#e6ebf0}
+.f-heavybg{fill:#fdeee4}
+.f-filebg{fill:#e0f3f0}
+.s-edge{stroke:#d5dce4}
+.s-heavy{stroke:#b4490f}
+text{fill:#16202b}
+.d{fill:#5a6875}
+.f{fill:#0b6b61}
+.hv{fill:#b4490f}
+.on{fill:#ffffff}
+.ln{stroke:#5a6875}
+@media (prefers-color-scheme:dark){
+.f-bg{fill:#12181f}
+.f-dim{fill:#9babb9}
+.f-lane{fill:#1a222b}
+.f-src{fill:#2a3541}
+.f-heavybg{fill:#38241a}
+.f-filebg{fill:#15332f}
+.s-edge{stroke:#33404d}
+.s-heavy{stroke:#f0965a}
+text{fill:#e8eef4}
+.d{fill:#9babb9}
+.f{fill:#5cc9ba}
+.hv{fill:#f0965a}
+.on{fill:#0d1318}
+.ln{stroke:#9babb9}
+}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="f-dim"/></marker></defs>
+<rect x="0.5" y="0.5" width="1052" height="291" rx="14" class="f-bg s-edge"/>
+<text x="24" y="38" class="t">One LLVM under three tools</text>
+<text x="24" y="62" class="d">The source is released in the fork, by a tag; the compiled libraries are released here, once for all.</text>
+<text x="24" y="90" class="d b">The fork is</text>
+<rect x="24" y="108" width="154" height="44" rx="8" class="f-src"/>
+<text x="37" y="135" class="b">LLVM's release</text>
+<rect x="24" y="166" width="154" height="44" rx="8" class="f-src"/>
+<text x="37" y="185" class="b">Espressif's part</text>
+<text x="37" y="201" class="d">for the ESP32-S3</text>
+<rect x="24" y="224" width="154" height="44" rx="8" class="f-src"/>
+<text x="37" y="251" class="b">our fixes</text>
+<text x="218" y="90" class="d b">In the fork: the source</text>
+<rect x="218" y="166" width="218" height="44" rx="8" class="f-heavybg s-heavy"/>
+<text x="231" y="185" class="b hv">llvmorg-22.1.8-wasmplc.1</text>
+<text x="231" y="201" class="d">a tag</text>
+<text x="476" y="90" class="d b">Here: compiled</text>
+<rect x="476" y="166" width="297" height="44" rx="8" class="f-heavybg s-heavy"/>
+<text x="489" y="185" class="b hv">llvm-v22.1.8-wasmplc.1-wasm-build1</text>
+<text x="489" y="201" class="d">three archives of libraries</text>
+<text x="813" y="90" class="d b">Linked from it</text>
+<rect x="813" y="108" width="216" height="44" rx="8" class="f-filebg"/>
+<text x="826" y="127" class="m f">wamrc</text>
+<text x="826" y="143" class="d">.wasm to machine code</text>
+<rect x="813" y="166" width="216" height="44" rx="8" class="f-filebg"/>
+<text x="826" y="185" class="m f">rustc</text>
+<text x="826" y="201" class="d">Rust</text>
+<rect x="813" y="224" width="216" height="44" rx="8" class="f-filebg"/>
+<text x="826" y="243" class="m f">cc</text>
+<text x="826" y="259" class="d">C and C++, and their checker</text>
+<path class="ln" d="M180 130H198V188H214" marker-end="url(#a)"/>
+<path class="ln" d="M180 188H214" marker-end="url(#a)"/>
+<path class="ln" d="M180 246H198V188H214" marker-end="url(#a)"/>
+<path class="ln" d="M438 188H472" marker-end="url(#a)"/>
+<path class="ln" d="M775 188H793V130H809" marker-end="url(#a)"/>
+<path class="ln" d="M775 188H809" marker-end="url(#a)"/>
+<path class="ln" d="M775 188H793V246H809" marker-end="url(#a)"/>
+</svg>

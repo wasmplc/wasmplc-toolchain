@@ -42,7 +42,7 @@ concurrency: toolchain-${{ github.ref }}
 
 env:
   # The toolchain's version: another one is what releases it.
-  VERSION: 0.2.0
+  VERSION: 0.3.0
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}

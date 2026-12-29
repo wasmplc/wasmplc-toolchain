@@ -43,7 +43,7 @@ for (const [tool, release] of Object.entries(manifest.releases)) console.log(`  
 // ---- the checkers: an error found, and none in what is right ----
 {
   const module = (name) => new WebAssembly.Module(bytesOf(manifest.checkers[name]));
-  const [iecfModule, micropython, clang] = ["iecf", "micropython", "clang"].map(module);
+  const [iecfModule, micropython, clang] = ["iecf", "micropython", "cc"].map(module);
   // A page asks this before it trusts a checker's word for a server's build.
   const c1 = { compiler: "m", version: "1", commit: "06bcfd5b7" };
   say(
@@ -57,7 +57,7 @@ for (const [tool, release] of Object.entries(manifest.releases)) console.log(`  
   for (const [name, module, builds] of [
     ["iecf", iecfModule, { compiler: "iecf", version: iecfSaid[0], commit: iecfSaid[1] }],
     ["micropython", micropython, { compiler: "micropython", version: /MicroPython v([0-9.]+)/.exec(said("mpy-cross", "mpy-cross"))?.[1] }],
-    ["clang", clang, { compiler: "clang", version: /^clang version (\S+)/m.exec(ccSaid)?.[1], commit: /^WasmPLC's LLVM (\S+)/m.exec(ccSaid)?.[1] }],
+    ["cc", clang, { compiler: "clang", version: /^clang version (\S+)/m.exec(ccSaid)?.[1], commit: /^WasmPLC's LLVM (\S+)/m.exec(ccSaid)?.[1] }],
   ])
     say(builds.version && sameCompiler(identityOf(module), builds), `${name}: the checker and the compiler are of one version`, JSON.stringify([identityOf(module), builds]));
   const iecf = await loadIecf(iecfModule);

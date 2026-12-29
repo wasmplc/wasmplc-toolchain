@@ -8,11 +8,17 @@ It knows nothing of PLC projects. What a project is, and how these tools are
 called to make it a program, is the engineering server's; here are only small
 programs that test the tools together (`test/plc/`).
 
+![From the sources to one toolchain, run by an engineering server and a browser](docs/toolchain.svg)
+
+How each part is built, drawn: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## The checkers
+
 | Language | Checker | Corresponds to | Size |
 |---|---|---|---:|
-| Structured Text (and LD, FBD, SFC through it) | iecf's check (`iecf/`) | iecf, same version and commit | 1.9 MB |
-| MicroPython | MicroPython's own compiler, check only (`micropython/`) | MicroPython, same commit | 165 KB |
-| C and C++ | clang's front end, of the same LLVM as `cc` (`clang/`) | `cc`, same commit | 23 MB (6.9 MB gzipped) |
+| Structured Text (and LD, FBD, SFC through it) | `iecf-check`: iecf's check (`iecf/`) | iecf, same version and commit | 1.9 MB |
+| MicroPython | `micropython-check`: MicroPython's own compiler, check only (`micropython/`) | MicroPython, same commit | 165 KB |
+| C and C++ | `cc-check`: clang's front end, of the same LLVM as `cc` (`clang/`) | `cc`, same commit | 23 MB (6.9 MB gzipped) |
 
 Each checker is a WebAssembly file that checks source and produces nothing
 else. iecf and MicroPython's are the compilers themselves, at a pinned
@@ -65,7 +71,7 @@ left out where the compiler has no commit of its own.
 
 `loadChecker` downloads a checker on first use and keeps it in the
 browser's Cache Storage. Its file name carries its content hash
-(`micropython-f103c435876a.wasm`), so it can be served immutable; a new
+(`micropython-check-7e6157f932bb.wasm`), so it can be served immutable; a new
 version replaces the old one, and a checker unused for 90 days is dropped.
 
 ## The compilers
@@ -151,7 +157,7 @@ other tools.
 To build the tools takes rustup, make and a C compiler
 (MicroPython's generated headers), CMake and Ninja (LLVM), and Node 22
 with npm. `llvm/build.sh` downloads wasi-sdk (pinned) and
-keeps LLVM in `llvm/build`: `cc`, the C++ checker, `wamrc` and `rustc` all
+keeps LLVM in `llvm/build`: `cc`, `cc-check`, `wamrc` and `rustc` all
 link from it. It is downloaded, this repository's own release of it
 (`llvm/get.sh`); `llvm/build.sh` compiles it, in an hour or more.
 
@@ -175,28 +181,7 @@ another release, or that changes the tool's workflow file. Other commits start
 nothing. (`cc` is linked from LLVM's release, so that release being published
 starts it.) The first job then asks what is left to do (`tools/ci-built.sh`):
 
-```
-  a pull request is opened, changed, or merged into main
-                 |
-                 v
-  is this release on the Releases page?  --- yes --->  stop
-                 |
-                 no
-                 v
-  has a run built and tested the same  ----- yes --->  take that run's files
-  already, and are its files kept?                               |
-                 |                                               |
-                 no                                              |
-                 v                                               |
-  compile, pack, run the tool test                               |
-                 |                                               |
-        fails <--+--> passes                                     |
-          |             |                                        |
-        stop            +-------------------+--------------------+
-                                            v
-                            a pull request: nothing is published
-                            merged:         the tag and the release
-```
+![How a tool is released](docs/release.svg)
 
 | | What it leaves on GitHub |
 |---|---|

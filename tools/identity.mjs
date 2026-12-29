@@ -1,6 +1,6 @@
 // Writes a checker's identity into it: a `checker.identity` custom section
 // holding `{compiler, version, commit?}` as JSON, appended to the module.
-//   node tools/identity.mjs checker.wasm identity.json out.wasm
+//   node tools/identity.mjs iecf-check.wasm identity.json out.wasm
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
