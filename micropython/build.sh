@@ -59,6 +59,14 @@ MPY_DIR=$("$HERE/../tools/source.sh" micropython)
 # what it compiles, from one commit.
 SOURCE_DATE_EPOCH=$(git -C "$MPY_DIR" log -1 --format=%ct)
 export SOURCE_DATE_EPOCH
+# Its version is the source's own word (py/mpconfig.h), not `git describe`'s:
+# without the tags, which a fetch of the pinned commit alone does not bring,
+# that is the commit's hash, and the files then said they were MicroPython
+# 0fd6c573ea. As many digits of the hash everywhere, for the same reason.
+MICROPY_GIT_TAG=v$(sed -n 's/^#define MICROPY_VERSION_\(MAJOR\|MINOR\|MICRO\) //p' "$MPY_DIR/py/mpconfig.h" | paste -sd.)
+grep -q '^#define MICROPY_VERSION_PRERELEASE 0' "$MPY_DIR/py/mpconfig.h" || MICROPY_GIT_TAG=$MICROPY_GIT_TAG-preview
+MICROPY_GIT_HASH=$(git -C "$MPY_DIR" rev-parse HEAD | cut -c1-9)
+export MICROPY_GIT_TAG MICROPY_GIT_HASH
 make -s -C "$MPY_DIR/mpy-cross" BUILD="$OUT/native" PROG=mpy-cross -j"$(nproc)" >/dev/null
 
 mkdir -p "$OUT/cfg" "$OUT/obj"
@@ -100,13 +108,9 @@ $CC $LINK "$OUT"/full/*.o -o "$OUT/mpy-cross-legacy.wasm" $LIBS
 "$WASM_OPT" -Oz $FEATURES "$OUT/mpy-cross-legacy.wasm" -o "$OUT/mpy-cross-legacy.wasm"
 "$WASM_OPT" $FEATURES --emit-exnref "$OUT/mpy-cross-legacy.wasm" -o "$OUT/mpy-cross.wasm"
 
-# The compiler it is: MicroPython's version and commit, as the build's
-# `mpy-cross --version` gives them; at a release that is the version alone
-# (v1.29.0), and the commit is in its generated header.
-tag=$(sed -n 's/^#define MICROPY_GIT_TAG "\(.*\)"$/\1/p' "$OUT/native/genhdr/mpversion.h")
-hash=$(sed -n 's/^#define MICROPY_GIT_HASH "\(.*\)"$/\1/p' "$OUT/native/genhdr/mpversion.h")
-version=$(echo "$tag" | sed -E 's/^v//; s/\.g[0-9a-f]+(-dirty)?$//')
-printf '{"compiler":"micropython","version":"%s","commit":"%s"}\n' "$version" "$hash" > "$OUT/identity.json"
+# The compiler it is: MicroPython's version, as `mpy-cross --version` gives it,
+# and its commit.
+printf '{"compiler":"micropython","version":"%s","commit":"%s"}\n' "${MICROPY_GIT_TAG#v}" "$MICROPY_GIT_HASH" > "$OUT/identity.json"
 node "$HERE/../tools/identity.mjs" "$OUT/micropython-check.wasm" "$OUT/identity.json" "$OUT/micropython-check.wasm"
 
 # The VM's C, with the configurations it was generated for.
