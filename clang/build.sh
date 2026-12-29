@@ -4,7 +4,7 @@
 # (llvm/get.sh: its release here, not compiled again) and of wasi-sdk.
 #
 #   clang/build.sh <out>    writes <out>/cc.wasm       clang and lld (cc.cpp)
-#                                  <out>/checker.wasm  clang's front end (check.cpp)
+#                                  <out>/cc-check.wasm clang's front end (check.cpp)
 #                                  <out>/cc/           what cc finds at /cc (sysroot.mjs)
 #                                  <out>/sysroot.tar   the same folder, whole
 #                                  <out>/sysroot.pack  what of it a build takes (tools/pack.mjs)
@@ -44,17 +44,21 @@ node "$TOOLCHAIN/tools/pack.mjs" "$OUT/sysroot.pack" --sysroot "$OUT/cc" "$B/gen
 chmod -R u=rwX,go=rX "$OUT/cc"
 tar -C "$OUT" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf "$OUT/sysroot.tar" cc
 "$SDK/bin/clang++" $LINK -Wno-c23-extensions -I"$B/gen" --embed-dir="$B/gen" "$HERE/check.cpp" \
-  $(for l in $CHECKER_LIBS; do echo "$LLVM/wasm/lib/lib$l.a"; done) -lwasi-emulated-mman -ldl -o "$B/checker.linked.wasm"
+  $(for l in $CHECKER_LIBS; do echo "$LLVM/wasm/lib/lib$l.a"; done) -lwasi-emulated-mman -ldl -o "$B/cc-check.linked.wasm"
+# Which compiler it is, inside it, as in every checker.
+stamp() { node "$TOOLCHAIN/tools/identity.mjs" "$OUT/cc-check.wasm" "$OUT/identity.json" "$OUT/cc-check.wasm"; }
 
 # UNSHRUNK=1: as linked, for a trial (the pass takes half an hour).
 if [ "$UNSHRUNK" = 1 ]; then
   cp "$B/cc.linked.wasm" "$OUT/cc.wasm"
-  cp "$B/checker.linked.wasm" "$OUT/checker.wasm"
+  cp "$B/cc-check.linked.wasm" "$OUT/cc-check.wasm"
+  stamp
   exit
 fi
 # The pinned wasm-opt over both, side by side. lime1's features and no more:
 # --all-features let Binaryen give cc typed function references, which Safari
 # before 18.0 cannot parse (tools/wasm-opt-pinned.sh).
-"$TOOLCHAIN/tools/optimized.sh" checker "$B/checker.linked.wasm" "$OUT/checker.wasm" -Oz $WASM_FEATURES_LIME1 & checker=$!
+"$TOOLCHAIN/tools/optimized.sh" cc-check "$B/cc-check.linked.wasm" "$OUT/cc-check.wasm" -Oz $WASM_FEATURES_LIME1 & checker=$!
 "$TOOLCHAIN/tools/optimized.sh" cc "$B/cc.linked.wasm" "$OUT/cc.wasm" -Oz $WASM_FEATURES_LIME1
 wait $checker
+stamp

@@ -27,7 +27,7 @@ concurrency: cc-${{ github.ref }}
 env:
   # Which build of this LLVM's cc it is: one more to publish it again (clang/
   # changed), 1 again at a new LLVM.
-  BUILD: 1
+  BUILD: 2
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -109,7 +109,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/part/clang"
           "$GITHUB_WORKSPACE/tools/ci-run.sh" "$GITHUB_WORKSPACE/tools/package-part.sh" cc=llvm-project "$VERSION" "$BUILD" "$RUNNER_TEMP/release" \
-            cc.wasm checker.wasm sysroot.tar sysroot.pack
+            cc.wasm cc-check.wasm sysroot.tar sysroot.pack
 
       - name: "Tool test: against LLVM's own release"
         run: |
@@ -153,5 +153,5 @@ jobs:
           fi
           gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "cc $VERSION for WebAssembly, build $BUILD" \
-            --notes "clang and lld of [WasmPLC's LLVM $VERSION](https://github.com/wasmplc/llvm-project/releases/tag/llvmorg-$VERSION) (cc.wasm: C and C++ to WebAssembly), the checker for both languages (checker.wasm), and the headers and libraries cc reads (sysroot.tar; sysroot.pack: those a WasmPLC build takes). WASI. Built by this repository." \
+            --notes "clang and lld of [WasmPLC's LLVM $VERSION](https://github.com/wasmplc/llvm-project/releases/tag/llvmorg-$VERSION) (cc.wasm: C and C++ to WebAssembly), the checker for both languages (cc-check.wasm), and the headers and libraries cc reads (sysroot.tar; sysroot.pack: those a WasmPLC build takes). WASI. Built by this repository." \
             release/*

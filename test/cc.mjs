@@ -6,7 +6,7 @@
 //
 //   node --experimental-wasm-exnref test/cc.mjs <folder> <LLVM's bin folder> <MicroPython's VM>
 //
-// <folder>: clang/build.sh's, with cc.wasm, checker.wasm, cc/ (the headers and
+// <folder>: clang/build.sh's, with cc.wasm, cc-check.wasm, cc/ (the headers and
 // libraries) and sysroot.pack (those a build takes). <MicroPython's VM>: the folder of its C
 // (micropython-vm.tar, unpacked), for something large to compile, as every
 // Python program does.
@@ -185,7 +185,7 @@ if (cxx) say(started(cxx) === "5 a1b2\n", "and it runs", started(cxx));
 both("assembly", ["-O2", "-S", "b.c"], plain, "b.s");
 
 // ---- the checker, and what is wrong in a program ----
-const checker = new WebAssembly.Module(readFileSync(join(folder, "checker.wasm")));
+const checker = new WebAssembly.Module(readFileSync(join(folder, "cc-check.wasm")));
 const errorsOf = (stderr) => stderr.split("\n").map((l) => /^(.+?):(\d+):(\d+): (?:fatal error|error): (.*)$/.exec(l)).filter(Boolean).map((m) => `${basename(m[1])}:${m[2]}:${m[3]} ${m[4]}`);
 const io = "#include <stdbool.h>\nstruct io { bool start, stop, motor; };\nextern struct io io;\n";
 const goodC = `#include <stdint.h>
