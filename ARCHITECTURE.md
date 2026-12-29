@@ -41,33 +41,35 @@ published as a pre-release of its own, `<tool>-v<version>-wasm-build<n>`
                               rust.pack (libraries)
 ```
 
-**2. From the tools to one toolchain.** `build.sh` downloads the tools' releases
-and compiles only this repository's own code: about two minutes. The set is
-released when the test has passed on all of it.
+**2. From the tools to one toolchain.** `build.sh` downloads the tools' releases and
+compiles nothing. The set is released when the test has passed on all of it.
 
 ```
-  iecf   micropython   wasm-opt   cc   wamrc   rustc       this repository's own
-    |         |            |       |     |       |         code (wasmplc-build,
-    |         |            |       |     |       |         modkit, wasm-tool, js)
-    |         |            |       |     |       |                   |
-    +---------+------------+---+---+-----+-------+-------------------+
-                               v
-                      build.sh, into dist/
-                               |
-                               v
-             the toolchain test (test/toolchain.sh)
-             all tools together build and run programs
-                               |
-                               v
+  iecf    micropython    wasm-opt    cc    wamrc    rustc
+    |          |             |        |      |        |
+    +----------+-------------+---+----+------+--------+
+                                 v
+                        build.sh, into dist/
+                                 |
+                                 v
+              the toolchain test (test/toolchain.mjs)
+        small PLC programs built with all of them, and run
+                                 |
+                                 v
              one toolchain release, toolchain-v<version>
-                               |
-                  +------------+------------+
-                  v                         v
-               browser                    server
-                     (the same .wasm files)
+                                 |
+                                 v
+                       an engineering server
+            what a project is, and how it is built, is there
+                                 |
+                    +------------+------------+
+                    v                         v
+          the server runs them        a browser runs them
+                    (the same .wasm files)
 ```
 
-**3. What the tools do with a program.** `wasmplc-build` calls them in turn.
+**3. What the tools do with a program.** Whoever builds one calls them in turn: the
+engineering server for a project, `test/plc/build.mjs` for the small programs here.
 
 ```
   Structured Text      Python               C
@@ -136,35 +138,19 @@ makes is in a user's program, and `cc` is the fork.
 | `rustc`, `rust.pack` | `rust/build.sh` |
 | `wamrc` | `wamrc/build.sh` |
 | `iecf`, `iecf-cli` | `iecf/build.sh` |
-| `micropython`, `mpy-cross` | `micropython/build.sh` |
+| `micropython`, `mpy-cross`, `micropython-vm` | `micropython/build.sh` |
 | `wasm-opt` | `wasm-opt/build.sh` |
-| `wasmplc-build` | `build.sh` |
-| `sources`, `objects` packs | `tools/pack.mjs`, `tools/prebuild.mjs` |
 
 ## How a program is built with them
 
-![wasmplc-build calls five tools in turn, in a page or on a server](docs/program.svg)
-
-`mpy-cross` only turns a project's `.py` files into bytecode. The MicroPython
-VM that runs it is C, in `sources.pack`; `cc` links it into a program that has
-Python tasks. `objects.pack` has it compiled already.
+`mpy-cross` only turns a project's `.py` files into bytecode. The MicroPython VM
+that runs it is C, in `micropython-vm`; `cc` links it into a program that has Python.
 
 ```
  main.py --> mpy-cross.wasm --> bytecode --+
                                            +--> cc.wasm --> wasm-opt.wasm --> program.wasm
  the VM's C -------------------------------+
 ```
-
-`sources.pack` is all the C that is compiled into users' programs:
-
-| In it | Size | For |
-|---|---:|---|
-| MicroPython's VM | 2.7 MB | programs with Python tasks |
-| the same VM for the debugger | 2.7 MB | stopping in Python |
-| `modkit/libm` | 137 KB | `SIN`, `SQRT`, `EXPT`, ... |
-| the glue for iecf and matiec | 74 KB | makes their C a WasmPLC program |
-| `modkit/printf` | 27 KB | numbers to `STRING` |
-| `wasmplc-build/mpy/`, `wasmplc_dbg.h` | 20 KB | the VM's settings, exceptions and log; the debugger |
 
 ## How iecf's part is built
 
@@ -200,7 +186,7 @@ And a program in Structured Text:
 ```
  main.st --> iecf-cli.wasm --> C --+
                                    +--> cc.wasm --> program.wasm --> controller
- the glue, libm (sources.pack) ----+
+ what starts it, in C -------------+
 ```
 
 ## How MicroPython's part is built
@@ -381,7 +367,7 @@ WebAssembly, so LLVM's own release is what to compare with.
                               v
               the tool test (test/wamrc.mjs)
      both compile the same programs: the same machine code
-     16 example programs   for the ESP32-S3, STM32F7 and Pico
+     17 small programs     for the ESP32-S3, STM32F7 and Pico
      2 large modules       for those, a PC and a Raspberry Pi
                               |
                  fails <------+------> passes
@@ -428,6 +414,4 @@ WebAssembly, so LLVM's own release is what to compare with.
 | `test/cc.mjs` | cc's tool test: the same bytes and the same errors as LLVM's own release |
 | `test/rustc.mjs` | rustc's tool test: the same object as Rust's own release, linked by `cc` and run |
 | `test/wamrc.mjs` | wamrc's tool test: the same machine code as a Linux `wamrc` |
-| `test/toolchain.mjs` | the toolchain test: the released tools together build programs, the same in a page and on a server, that compute what they must |
-| `test/toolchain.sh` | that, `test/rustc.mjs`, and this repository's own tests with the released tools |
-| `tools/prebuild.mjs` | `objects.pack` is made by building programs, which run |
+| `test/toolchain.mjs` | the toolchain test: the released tools together build PLC programs in Structured Text, C and Python that compute what they must, their machine code, and a Rust program |

@@ -1,5 +1,5 @@
 // The little of WASI a command-line tool asks for (mpy-cross, clang,
-// wasmplc-build): arguments, variables, a working directory "." holding the
+// iecf): arguments, variables, a working directory "." holding the
 // given files, stdout and stderr, and the files and directories it writes,
 // renames, lists and removes. Files exist only in memory; the tool reaches
 // nothing else on the machine. One call is one fresh instance: run,

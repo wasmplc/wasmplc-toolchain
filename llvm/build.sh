@@ -16,7 +16,7 @@
 #
 # The source is WasmPLC's fork (sources/llvm-project, a pin
 # only: what is compiled of it is fetched here): a release of LLVM,
-# and Espressif's Xtensa backend with a fix (wasmplc-build/WAMRC.md, "Why
+# and Espressif's Xtensa backend with a fix (RELEASES.md, "Why
 # a fork of LLVM"), and YoWASP's patch for LLVM on WASI, by Catherine
 # "whitequark". What clang and lld make for WebAssembly is not
 # changed: cc.wasm's output is that release's, byte for byte (test/cc.mjs).

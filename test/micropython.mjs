@@ -1,16 +1,16 @@
 // MicroPython's part as micropython/build.sh leaves it, against the native
 // mpy-cross made there from the same commit (the tool test, RELEASES.md):
 //
-//   node test/micropython.mjs <the folder> <wasmplc-wasm-tool>
+//   node test/micropython.mjs <the folder>
 //
 // - the checker refuses what mpy-cross refuses, with its words and its line;
-// - mpy-cross.wasm, in both exception forms and in the server's runner, writes
-//   the native one's .mpy, byte for byte;
+// - mpy-cross.wasm, in both exception forms, writes the native one's .mpy, byte
+//   for byte;
 // - the VM, compiled from vm.tar, runs what mpy-cross.wasm wrote.
 //
 // The programs are MicroPython's own tests, whole and cut short: a cut one is
 // an error most times.
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -28,9 +28,9 @@ if (process.argv[2] === "--vm") {
 }
 
 const root = resolve(dirname(import.meta.filename), "..");
-const [out, runner] = process.argv.slice(2, 4).map((p) => resolve(p));
-if (!runner) {
-  console.error("usage: node test/micropython.mjs <the folder micropython/build.sh filled> <wasmplc-wasm-tool>");
+const out = process.argv[2] && resolve(process.argv[2]);
+if (!out) {
+  console.error("usage: node test/micropython.mjs <the folder micropython/build.sh filled>");
   process.exit(2);
 }
 const sources = join(root, "sources/micropython");
@@ -45,8 +45,8 @@ const line = (text) => Number(/line (\d+)/g.exec(text)?.[1]);
 const OTHER_BYTES = ["basics/int_64_basics.py", "basics/int_big1.py"];
 
 // ---- one share of the programs, in a process of its own ----
-if (process.argv[4] === "--share") {
-  const [share, shares, work] = [Number(process.argv[5]), Number(process.argv[6]), process.argv[7]];
+if (process.argv[3] === "--share") {
+  const [share, shares, work] = [Number(process.argv[4]), Number(process.argv[5]), process.argv[6]];
   const checker = load(join(out, "stamped.wasm"));
   const forms = { "mpy-cross.wasm": load(join(out, "mpy-cross.wasm")), "mpy-cross-legacy.wasm": load(join(out, "mpy-cross-legacy.wasm")) };
   const programs = [];
@@ -60,16 +60,16 @@ if (process.argv[4] === "--share") {
   mkdirSync(cwd);
   const counts = { accepted: 0, refused: 0, otherBytes: [], failures: 0 };
   const fail = (name, what) => { counts.failures++; console.error(`FAIL  ${name}: ${what}`); };
-  const run = (program, before) => {
+  const run = (program) => {
     rmSync(join(cwd, "main.mpy"), { force: true });
-    const r = spawnSync(program, [...before, ...args], { cwd, encoding: "utf8" });
+    const r = spawnSync(program, args, { cwd, encoding: "utf8" });
     if (r.error) throw r.error;
     return { code: r.status, stderr: r.stderr, mpy: r.status === 0 ? readFileSync(join(cwd, "main.mpy")) : null };
   };
   for (let i = share; i < programs.length; i += shares) {
     const [name, text] = programs[i];
     writeFileSync(join(cwd, "main.py"), text);
-    const expected = run(native, []);
+    const expected = run(native);
     expected.code === 0 ? counts.accepted++ : counts.refused++;
 
     // The checker has no machine code, on purpose (micropython/build.sh):
@@ -86,7 +86,6 @@ if (process.argv[4] === "--share") {
       const r = runWasi(module, args, { "main.py": text });
       return [form, { code: r.code, stderr: r.stderr, mpy: r.code === 0 ? Buffer.from(r.out["main.mpy"]) : null }];
     });
-    answers.push(["mpy-cross.wasm in the server's runner", run(runner, [join(work, "mpy-cross.wasm")])]);
     const other = [];
     for (const [form, answer] of answers) {
       if (answer.code !== expected.code || answer.stderr !== expected.stderr) fail(name, `${form} says ${answer.code} ${answer.stderr}, the native one ${expected.code} ${expected.stderr}`);
@@ -103,15 +102,11 @@ if (process.argv[4] === "--share") {
 
 const work = mkdtempSync(join(tmpdir(), "micropython-"));
 process.on("exit", () => rmSync(work, { recursive: true, force: true }));
-// Prepared once, as a server's is, on a copy: nothing is written beside the
-// file to be published.
-cpSync(join(out, "mpy-cross.wasm"), join(work, "mpy-cross.wasm"));
-execFileSync(runner, ["--prepare", join(work, "mpy-cross.wasm")]);
 
 // ---- the checker and mpy-cross ----
 const shares = Math.max(1, Math.min(8, availableParallelism() - 1));
 const results = await Promise.all(Array.from({ length: shares }, (_, i) => new Promise((done, failed) => {
-  const p = spawn(process.execPath, ["--no-warnings", import.meta.filename, out, runner, "--share", i, shares, work], { stdio: ["ignore", "pipe", "inherit"] });
+  const p = spawn(process.execPath, ["--no-warnings", import.meta.filename, out, "--share", i, shares, work], { stdio: ["ignore", "pipe", "inherit"] });
   let text = "";
   p.stdout.on("data", (d) => { text += d; });
   p.on("close", (code) => code === 0 ? done(JSON.parse(text)) : failed(new Error(`share ${i} stopped with ${code}`)));

@@ -41,7 +41,7 @@ export RUSTC_BOOTSTRAP=1
 
 # 2. The libraries a no_std program links, from the installed Rust's sources
 #    (rust-src): the WebAssembly features of the C a program is built from
-#    (wasmplc-build's WASM_FEATURES), not LLVM's generic CPU, which adds
+#    (test/plc/build.mjs's TARGET), not LLVM's generic CPU, which adds
 #    reference-types - so not the ones rustup has ready.
 #    Built afresh, a minute: cargo keeps those of other options beside them,
 #    and rustc refuses two libraries of one name.

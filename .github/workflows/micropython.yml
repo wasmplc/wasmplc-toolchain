@@ -26,7 +26,7 @@ concurrency: micropython-${{ github.ref }}
 env:
   # Which build of this MicroPython it is: one more to publish the same
   # MicroPython again (micropython/ or the VM's configuration in
-  # wasmplc-build/mpy/ changed), 1 again at a new MicroPython.
+  # micropython/vm/ changed), 1 again at a new MicroPython.
   BUILD: 1
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
@@ -59,7 +59,7 @@ jobs:
         run: |
           built="$(tools/ci-built.sh micropython.yml "micropython-v$VERSION-wasm-build$BUILD" micropython \
             sources/micropython micropython llvm/env.sh test/micropython.mjs test/micropython-vm.c \
-            tools js/src wasm-tool wasmplc-build modkit package.json package-lock.json Cargo.toml Cargo.lock rust-toolchain.toml)"
+            tools js/src package.json package-lock.json)"
           case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
           echo "built=$built" >> "$GITHUB_OUTPUT"
 
@@ -77,16 +77,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: The Rust of rust-toolchain.toml
-        run: rustup toolchain install
 
       - name: Build
         run: micropython/build.sh "$RUNNER_TEMP/micropython"
-      - name: The server's runner
-        run: cargo build --locked --release -p wasmplc-wasm-tool
 
       - name: "Tool test: the checker, mpy-cross and the VM"
-        run: node --no-warnings test/micropython.mjs "$RUNNER_TEMP/micropython" target/release/wasmplc-wasm-tool
+        run: node --no-warnings test/micropython.mjs "$RUNNER_TEMP/micropython"
 
       - name: Pack
         run: |

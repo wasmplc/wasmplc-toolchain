@@ -4,13 +4,13 @@
 // bytes: each file compiled, each program linked, and the programs run. The
 // checker must say of a program what that clang says.
 //
-//   node --experimental-wasm-exnref test/cc.mjs <folder> <LLVM's bin folder> <MicroPython's VM> <the server's runner>
+//   node --experimental-wasm-exnref test/cc.mjs <folder> <LLVM's bin folder> <MicroPython's VM>
 //
 // <folder>: clang/build.sh's, with cc.wasm, checker.wasm, cc/ (the headers and
-// libraries) and sysroot.pack (those a build takes). <MicroPython's VM>: a folder of its C (micropython_embed),
-// for something large to compile, as every Python program does. The server's
-// runner is wasmplc-wasm-tool, which must run cc as Node does.
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+// libraries) and sysroot.pack (those a build takes). <MicroPython's VM>: the folder of its C
+// (micropython-vm.tar, unpacked), for something large to compile, as every
+// Python program does.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -19,13 +19,12 @@ import { checkC } from "../js/src/c.js";
 import { checkCpp } from "../js/src/cpp.js";
 import { tree } from "../tools/pack.mjs";
 
-const [folder, bin, vm, runner, share] = process.argv.slice(2);
-if (!runner) {
-  console.error("usage: node test/cc.mjs <folder> <LLVM's bin folder> <MicroPython's VM> <the server's runner>");
+const [folder, bin, mpy, share] = process.argv.slice(2);
+if (!mpy) {
+  console.error("usage: node test/cc.mjs <folder> <LLVM's bin folder> <MicroPython's VM>");
   process.exit(2);
 }
-const root = resolve(import.meta.dirname, "..");
-const mpy = join(root, "wasmplc-build/mpy");
+const vm = join(mpy, "micropython_embed");
 const cc = new WebAssembly.Module(readFileSync(join(folder, "cc.wasm")));
 const installed = tree(join(folder, "cc"), "cc");
 const [major] = readdirSync(join(folder, "cc/lib/clang"));
@@ -102,7 +101,7 @@ for (const [p, d] of Object.entries(tree(mpy, "mpy", (r) => /embed/.test(r)))) i
 const sources = Object.keys(tree(vm, "vm")).filter((p) => p.endsWith(".c")).sort();
 const vmFile = (path, i) => {
   const form = i % 2 ? LEGACY : EXNREF;
-  both(`${path} (${i % 2 ? "legacy" : "exnref"})`, [...WASI, "-Os", "-g", "-DWASMPLC_HAS_PY", ...form, "-DWASMPLC_PY_STACK_LIMIT=24576", "-c", "-Impy/eh", "-Impy", "-Ivm", "-Ivm/port", path],
+  both(`${path} (${i % 2 ? "legacy" : "exnref"})`, [...WASI, "-Os", "-g", ...form, "-c", "-Impy", "-Ivm", "-Ivm/port", path],
     { ...headers, [path]: readFileSync(join(vm, path.slice(3))) }, "out.o");
 };
 if (share) {
@@ -112,7 +111,7 @@ if (share) {
 }
 const shares = Math.max(1, Math.min(availableParallelism() - 1, 6));
 const inShares = Promise.all(Array.from({ length: shares }, (_, i) => new Promise((done) => {
-  const p = spawn(process.execPath, [...process.execArgv, import.meta.filename, folder, bin, vm, runner, `${i}/${shares}`], { stdio: ["ignore", "inherit", "inherit"] });
+  const p = spawn(process.execPath, [...process.execArgv, import.meta.filename, folder, bin, mpy, `${i}/${shares}`], { stdio: ["ignore", "inherit", "inherit"] });
   p.on("close", (code) => done(code === 0));
 })));
 
@@ -141,7 +140,7 @@ const run = (bytes, exports) => {
   return exports(x);
 };
 for (const [form, flags] of [["exnref", EXNREF], ["legacy", LEGACY]]) {
-  const files = { "eh/setjmp.h": readFileSync(join(mpy, "eh/setjmp.h")), "wasm_eh_sjlj.c": readFileSync(join(mpy, "eh/wasm_eh_sjlj.c")), "sjlj.c": `#include "setjmp.h"
+  const files = { "sjlj.c": `#include <setjmp.h>
 #include <string.h>
 static jmp_buf top;
 static int depth;
@@ -152,10 +151,9 @@ __attribute__((export_name("run"))) int run(void) {
   return r + depth + (int)strlen("abc");
 }
 ` };
-  const objects = {};
-  for (const c of ["sjlj.c", "wasm_eh_sjlj.c"]) objects[c.replace(".c", ".o")] = both(`longjmp (${form}), ${c}`, [...WASI, "-Os", "-g", ...flags, "-c", "-Ieh", c], files, "out.o");
-  if (Object.values(objects).every(Boolean)) {
-    const program = both(`longjmp (${form}), the link with wasi-libc`, [...WASI, "-lc", "-mexec-model=reactor", "-Wl,--no-entry", "-Wl,--export-dynamic", "-Wl,--stack-first", "-Wl,-z,stack-size=32768", ...Object.keys(objects)], objects, "sjlj.wasm");
+  const object = both(`longjmp (${form})`, [...WASI, "-Os", "-g", ...flags, "-c", "sjlj.c"], files, "out.o");
+  if (object) {
+    const program = both(`longjmp (${form}), the link with wasi-libc`, [...WASI, "-lc", "-mexec-model=reactor", "-Wl,--no-entry", "-Wl,--export-dynamic", "-Wl,--stack-first", "-Wl,-z,stack-size=32768", "sjlj.o", "-lsetjmp"], { "sjlj.o": object }, "sjlj.wasm");
     if (program) say(run(program, (x) => x.run()) === 7, "and it lands in setjmp");
   }
 }
@@ -263,28 +261,6 @@ for (const [main, name, files, line] of PROGRAMS) {
 for (const [main, header, check] of [["main.c", "stdio.h", checkC], ["main.cpp", "iostream", checkCpp]]) {
   const d = check(checker, { [main]: `#include <${header}>\n` });
   say(d.length === 1 && d[0].message === `'${header}' file not found`, `checker, ${main}: <${header}> is not among its headers`, JSON.stringify(d));
-}
-
-// ---- a server: the runner started as cc, with the pack unpacked ----
-{
-  const server = join(work, "server");
-  mkdirSync(join(server, "bin"), { recursive: true });
-  mkdirSync(join(server, "toolchain"));
-  symlinkSync(resolve(runner), join(server, "bin/cc"));
-  for (const f of ["cc.wasm", "sysroot.pack"]) copyFileSync(join(folder, f), join(server, "toolchain", f));
-  writeFileSync(join(server, "toolchain/manifest.json"), JSON.stringify({ build: { files: { cc: { file: "cc.wasm" }, sysroot: { file: "sysroot.pack" } } } }));
-  for (const how of [["--unpack", "sysroot.pack"], ["--prepare", "cc.wasm"]]) {
-    const r = spawnSync(resolve(runner), how, { cwd: join(server, "toolchain"), encoding: "utf8" });
-    say(r.status === 0, `the server's runner: ${how[0]}`, r.stderr);
-  }
-  for (const [n, text] of Object.entries(plain)) writeFileSync(join(server, n), text);
-  const r = spawnSync(join(server, "bin/cc"), ["-O2", "a.c", "b.c", "-o", "program.wasm"], { cwd: server, encoding: "utf8" });
-  const inNode = runWasi(cc, ["-O2", "a.c", "b.c", "-o", "program.wasm"], { ...installed, ...plain }, { root: true }).out["program.wasm"];
-  say(r.status === 0 && inNode && readFileSync(join(server, "program.wasm")).equals(Buffer.from(inNode)), "the server's cc: the same program as in Node", r.stderr);
-  writeFileSync(join(server, "main.cpp"), goodCpp);
-  writeFileSync(join(server, "plc.h"), ioCpp);
-  const c = spawnSync(join(server, "bin/cc"), ["-std=c++20", "-fno-exceptions", "-fno-rtti", "-c", "main.cpp"], { cwd: server, encoding: "utf8" });
-  say(c.status === 0, "the server's cc: C++ with the headers the checker has", c.stderr);
 }
 
 const wholes = await inShares;

@@ -19,7 +19,7 @@
 # The VM is made here too, from the same commit: a program's bytecode is
 # mpy-cross's and the VM that runs it is compiled into the program, so the two
 # are one release and cannot be of two versions. It is C, generated with this
-# repository's configuration (wasmplc-build/mpy/mpconfigport.h, and debug/'s
+# folder's configuration (vm/mpconfigport.h, and vm/debug/'s
 # for the debugger); cc compiles it.
 #
 # The compiler is wasi-sdk's clang (tools/wasi-sdk.sh).
@@ -55,7 +55,7 @@ MPY_DIR=$("$HERE/../tools/source.sh" micropython)
 # The day in its banner is the commit's, not today's (py/makeversionhdr.py
 # takes SOURCE_DATE_EPOCH): mpy-cross.wasm says "MicroPython <tag> on <day>",
 # and with the day of the build it was another file each day - and so were
-# the objects it compiles (objects.pack), from one commit.
+# what it compiles, from one commit.
 SOURCE_DATE_EPOCH=$(git -C "$MPY_DIR" log -1 --format=%ct)
 export SOURCE_DATE_EPOCH
 make -s -C "$MPY_DIR/mpy-cross" BUILD="$OUT/native" PROG=mpy-cross -j"$(nproc)" >/dev/null
@@ -108,10 +108,9 @@ version=$(echo "$tag" | sed -E 's/^v//; s/\.g[0-9a-f]+(-dirty)?$//')
 printf '{"compiler":"micropython","version":"%s","commit":"%s"}\n' "$version" "$hash" > "$OUT/identity.json"
 node "$HERE/../tools/identity.mjs" "$OUT/checker.wasm" "$OUT/identity.json" "$OUT/stamped.wasm"
 
-# The VM's C, with the configurations it was generated for: mpy/ as
-# wasmplc-build has it.
+# The VM's C, with the configurations it was generated for.
 rm -rf "$OUT/vm" "$OUT/vm-build" && mkdir -p "$OUT/vm/debug" "$OUT/vm-build"
-MPY=$(cd "$HERE/../wasmplc-build/mpy" && pwd)
+MPY=$HERE/vm
 make -s -C "$MPY" MPY_DIR="$MPY_DIR" BUILD="$OUT/vm-build/plain" PACKAGE_DIR="$OUT/vm/micropython_embed" >/dev/null
 make -s -C "$MPY/debug" MPY_DIR="$MPY_DIR" BUILD="$OUT/vm-build/debug" PACKAGE_DIR="$OUT/vm/debug/micropython_embed" >/dev/null
 cp "$MPY/mpconfigport.h" "$OUT/vm/"

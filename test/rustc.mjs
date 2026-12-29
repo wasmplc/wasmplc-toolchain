@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { newFs, runWasi, runWasiThreads } from "../js/src/wasi.js";
+import { unpack } from "../tools/pack.mjs";
 
 const PROGRAM = `#![no_std]
 #[panic_handler]
@@ -40,17 +41,9 @@ function tree(dir, prefix, into = {}) {
   }
   return into;
 }
-// a pack (tools/pack.mjs): "WPK1", u32 index length, the index, the files
-function unpack(bytes) {
-  const n = bytes.readUInt32LE(4);
-  let at = 8 + n;
-  const files = {};
-  for (const [path, size] of JSON.parse(bytes.subarray(8, 8 + n).toString())) files[path] = bytes.subarray(at, (at += size));
-  return files;
-}
 const sysroot = process.env.RUST_PACK ? unpack(readFileSync(process.env.RUST_PACK)) : tree(libs, `lib/rustlib/${target}`);
 // for WebAssembly, the features the Rust libraries and a program's C are
-// built with (rust/build.sh, wasmplc-build's WASM_FEATURES)
+// built with (rust/build.sh)
 const CPU = target === "wasm32-unknown-unknown"
   ? ["-Ctarget-cpu=mvp", "-Ctarget-feature=+bulk-memory,+sign-ext,+mutable-globals,+nontrapping-fptoint,+multivalue"]
   : [];

@@ -1,14 +1,14 @@
 // iecf's command as WebAssembly against iecf's own release for Linux: the
 // same C, the same words and the same exit code, for every test program in
-// iecf's repository, in Node and (when it is named) in the server's runner.
+// iecf's repository.
 //
-//   node test/iecf-cli.mjs <iecf-cli.wasm> <native iecf> <iecf's sources> [<wasmplc-wasm-tool>]
+//   node test/iecf-cli.mjs <iecf-cli.wasm> <native iecf> <iecf's sources>
 //
 // Each program is built as its .cycles file says, and once more with no
 // extension, which many need: iecf then says what is wrong, and that is
 // compared too.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { WASI } from "node:wasi";
@@ -21,9 +21,9 @@ if (process.argv[2] === "--in-node") {
   process.exit(wasi.start(new WebAssembly.Instance(new WebAssembly.Module(readFileSync(wasm)), wasi.getImportObject())));
 }
 
-const [wasm, native, sources, runner] = process.argv.slice(2).map((p) => resolve(p));
+const [wasm, native, sources] = process.argv.slice(2).map((p) => resolve(p));
 if (!sources) {
-  console.error("usage: node test/iecf-cli.mjs <iecf-cli.wasm> <native iecf> <iecf's sources> [<wasmplc-wasm-tool>]");
+  console.error("usage: node test/iecf-cli.mjs <iecf-cli.wasm> <native iecf> <iecf's sources>");
   process.exit(2);
 }
 const work = mkdtempSync(join(tmpdir(), "iecf-cli-"));
@@ -37,15 +37,6 @@ const spawned = (program, args, cwd) => {
 const inNode = (args, cwd) => spawned(process.execPath, ["--no-warnings", import.meta.filename, "--in-node", wasm, ...args], cwd);
 
 const engines = { "native iecf": (args, cwd) => spawned(native, args, cwd), Node: inNode };
-if (runner) {
-  // Prepared once, as a server's is; beside a copy, so nothing is written
-  // next to the file to be published.
-  const tool = join(work, "iecf-cli.wasm");
-  cpSync(wasm, tool);
-  execFileSync(runner, ["--prepare", tool]);
-  engines["the server's runner"] = (args, cwd) => spawned(runner, [tool, ...args], cwd);
-}
-
 const written = (folder) =>
   !existsSync(folder) ? {} : Object.fromEntries(readdirSync(folder).sort().map((f) => [f, readFileSync(join(folder, f), "latin1")]));
 
@@ -112,6 +103,5 @@ if (refused === 0) {
   failures++;
   console.log("FAIL  no program was refused: what iecf says of an error was not compared");
 }
-const where = Object.keys(engines).slice(1).join(" and ");
-console.log(`${failures ? "FAIL " : "ok   "} ${version.stdout.trim()}: ${built} programs built and ${refused} refused, compared with the native iecf in ${where}`);
+console.log(`${failures ? "FAIL " : "ok   "} ${version.stdout.trim()}: ${built} programs built and ${refused} refused, compared with the native iecf`);
 process.exit(failures ? 1 : 0);

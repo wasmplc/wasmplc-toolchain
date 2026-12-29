@@ -1,40 +1,33 @@
 # The toolchain test (RELEASES.md): every tool's released files, put together
-# with this repository's own code (build.sh), tested as one (test/toolchain.sh),
-# and published as the toolchain's release, toolchain-v<VERSION>: the one full
-# release here, the tools' being pre-releases. Two things start it: a tool's
-# release being published here, and this repository's own code changing. It
-# compiles no tool. A pull request builds and tests, and publishes nothing;
-# merging it publishes the files it tested, when VERSION is not released yet.
+# (build.sh), tested as one (test/toolchain.mjs), and published as the
+# toolchain's release, toolchain-v<VERSION>: the one full release here, the
+# tools' being pre-releases. Two things start it: a tool's release being
+# published here, and a change of what puts them together, tests them or loads
+# them in a page (js/). It compiles nothing but the test's programs. A pull
+# request builds and tests, and publishes nothing; merging it publishes the
+# files it tested, when VERSION is not released yet.
 name: toolchain
 
 on:
   pull_request:
     paths:
-      - wasmplc-build/**
-      - modkit/**
-      - wasm-tool/**
       - js/**
-      - Cargo.lock
-      - Cargo.toml
       - rust-toolchain.toml
       - build.sh
       - tools/**
-      - test/toolchain.*
+      - test/toolchain.mjs
+      - test/plc/**
       - test/rustc.mjs
       - .github/workflows/toolchain.yml
   push:
     branches: [main]
     paths:
-      - wasmplc-build/**
-      - modkit/**
-      - wasm-tool/**
       - js/**
-      - Cargo.lock
-      - Cargo.toml
       - rust-toolchain.toml
       - build.sh
       - tools/**
-      - test/toolchain.*
+      - test/toolchain.mjs
+      - test/plc/**
       - test/rustc.mjs
       - .github/workflows/toolchain.yml
   workflow_run:
@@ -49,7 +42,7 @@ concurrency: toolchain-${{ github.ref }}
 
 env:
   # The toolchain's version: another one is what releases it.
-  VERSION: 0.1.0
+  VERSION: 0.2.0
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -71,14 +64,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           built="$(tools/ci-built.sh toolchain.yml - toolchain \
-            sources .gitmodules .github/workflows wasmplc-build modkit wasm-tool js Cargo.lock Cargo.toml rust-toolchain.toml \
+            sources .gitmodules .github/workflows js rust-toolchain.toml \
             build.sh tools test package.json package-lock.json LICENSE-APACHE LICENSE-MIT)"
           case "$built" in "") echo "to be tested";; *) echo "tested by run $built";; esac
           echo "built=$built" >> "$GITHUB_OUTPUT"
 
   build-and-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     needs: built
     if: needs.built.outputs.built == ''
     steps:
@@ -95,7 +88,7 @@ jobs:
       - name: Pack
         run: tools/ci-run.sh tools/package-toolchain.sh "$VERSION" "$RUNNER_TEMP/release"
       - name: "Toolchain test"
-        run: tools/ci-run.sh test/toolchain.sh
+        run: tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/toolchain.mjs
       - uses: actions/upload-artifact@v6
         with:
           name: toolchain

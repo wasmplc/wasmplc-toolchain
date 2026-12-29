@@ -1,6 +1,6 @@
 // The VM of a MicroPython build (micropython/build.sh, vm.tar) as a command,
 // for test/micropython.mjs: runs one .mpy file. A program of WasmPLC starts
-// the VM in its own way (wasmplc-build/src/py_tasks.rs); the VM is the same.
+// the VM in its own way; the VM is the same.
 #include <stdio.h>
 #include "py/stackctrl.h"
 #include "port/micropython_embed.h"

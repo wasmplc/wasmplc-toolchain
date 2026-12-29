@@ -54,7 +54,7 @@ jobs:
         run: |
           built="$(tools/ci-built.sh iecf.yml "iecf-v$VERSION-wasm-build$BUILD" iecf \
             sources/iecf iecf test/iecf.mjs test/iecf-cli.mjs \
-            tools js/src wasm-tool wasmplc-build modkit package.json package-lock.json Cargo.toml Cargo.lock rust-toolchain.toml)"
+            tools js/src package.json package-lock.json rust-toolchain.toml)"
           case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
           echo "built=$built" >> "$GITHUB_OUTPUT"
 
@@ -92,15 +92,13 @@ jobs:
           # The checker's lock file names iecf's version; it has no other package.
           (cd iecf && cargo update --offline --workspace)
           iecf/build.sh "$RUNNER_TEMP/iecf"
-      - name: The server's runner
-        run: cargo build --locked --release -p wasmplc-wasm-tool
 
       - name: "Tool test: the checker"
         run: node test/iecf.mjs "$RUNNER_TEMP/iecf/stamped.wasm"
       - name: "Tool test: the compiler, against iecf's own release"
         run: |
           node --no-warnings test/iecf-cli.mjs "$RUNNER_TEMP/iecf/iecf-cli.wasm" "$RUNNER_TEMP/native/iecf" \
-            sources/iecf target/release/wasmplc-wasm-tool
+            sources/iecf
 
       - name: Pack
         run: |

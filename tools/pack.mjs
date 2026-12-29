@@ -1,19 +1,15 @@
-// A pack: many files in one, for the build in the browser to put in its file
-// system at once (js/src/build.js's addPack). The layout:
+// A pack: many files in one, for a page to put in its file system at once. The
+// layout:
 //   "WPK1"  u32 n (little-endian)  n bytes of JSON: [[path, size], ...]
 //   the files' bytes, one after another, in the index's order
 //
 //   node tools/pack.mjs <out.pack> <dir in the pack>=<directory on disk> ...
 //   node tools/pack.mjs <out.pack> --sysroot <clang/sysroot.mjs's folder> <headers.inc>
-//   node tools/pack.mjs <out.pack> --sources <this repository>
 //
 // --sysroot: cc's headers and libraries, at /cc, with the C++ headers of
 // headers.inc (clang/gen.mjs: the checker's standard headers and all they
 // include), so C++ compiles with exactly the headers the checker knows.
-// --sources: the C wasmplc-build
-// compiles beside a program, at /src/wasmplc-toolchain/wasmplc-build and
-// /src/wasmplc-toolchain/modkit, the Python debugger's own tree too.
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, realpathSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -24,6 +20,15 @@ export function pack(files) {
   head.write("WPK1", 0, "latin1");
   head.writeUInt32LE(index.length, 4);
   return Buffer.concat([head, index, ...entries.map(([, d]) => Buffer.from(d))]);
+}
+
+/** The files of a pack, by their paths. */
+export function unpack(bytes) {
+  const n = bytes.readUInt32LE(4);
+  let at = 8 + n;
+  const files = {};
+  for (const [path, size] of JSON.parse(bytes.toString("utf8", 8, at))) files[path] = bytes.subarray(at, (at += size));
+  return files;
 }
 
 // Every file under dir, keyed under prefix; skip(relative path) leaves one out.
@@ -49,38 +54,11 @@ function sysroot(dir, headersInc) {
   );
 }
 
-// The MicroPython trees a build compiles are not kept in git (tools/vm.sh puts
-// them there, of MicroPython's release): without one the pack builds no Python,
-// or none for the debugger - which is what wasmplc.com served on 2026-12-25.
-// Every folder with a Makefile under wasmplc-build/mpy must have its tree.
-function embedTreesMade(mpy) {
-  const missing = [mpy, ...readdirSync(mpy).map((name) => join(mpy, name))]
-    .filter((dir) => statSync(dir).isDirectory() && existsSync(join(dir, "Makefile")))
-    .filter((dir) => !existsSync(join(dir, "micropython_embed", "py")))
-    .map((dir) => `${dir}/micropython_embed (tools/vm.sh)`);
-  if (missing.length) throw new Error(`pack --sources: not there:\n  ${missing.join("\n  ")}`);
-}
-
-function sources(repo) {
-  const toolchain = join(repo, "wasmplc-build");
-  embedTreesMade(join(toolchain, "mpy"));
-  const own = {};
-  for (const name of readdirSync(toolchain).sort())
-    if (/\.[ch]$/.test(name)) own[`src/wasmplc-toolchain/wasmplc-build/${name}`] = readFileSync(join(toolchain, name));
-  return {
-    ...own,
-    ...tree(join(toolchain, "mpy"), "src/wasmplc-toolchain/wasmplc-build/mpy", (r) => /(^|\/)build-embed$/.test(r)),
-    ...tree(join(repo, "modkit/libm"), "src/wasmplc-toolchain/modkit/libm"),
-    ...tree(join(repo, "modkit/printf"), "src/wasmplc-toolchain/modkit/printf"),
-  };
-}
-
 // Run as a command (by any path to this file, a link too), not imported.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [out, ...rest] = process.argv.slice(2);
   let files;
   if (rest[0] === "--sysroot") files = sysroot(rest[1], rest[2]);
-  else if (rest[0] === "--sources") files = sources(rest[1]);
   else {
     files = {};
     for (const arg of rest) {
