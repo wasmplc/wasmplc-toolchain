@@ -1,40 +1,107 @@
-// iecf's checker as a browser gets it: node test/iecf.mjs dist/iecf-<hash>.wasm
-import { readFile } from "node:fs/promises";
-import assert from "node:assert/strict";
-import { load } from "../js/src/iecf.js";
+// iecf's command as WebAssembly against iecf's own release for Linux: the
+// same C, the same words and the same exit code, for every test program in
+// iecf's repository.
+//
+//   node test/iecf.mjs <iecf.wasm> <native iecf> <iecf's sources>
+//
+// Each program is built as its .cycles file says, and once more with no
+// extension, which many need: iecf then says what is wrong, and that is
+// compared too.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { WASI } from "node:wasi";
 
-const iecf = await load(readFile(process.argv[2]));
-// The version and the commit: `0.0.1+3f2a9c1d0b7e`, the binary's own.
-assert.match(iecf.version, /^\d+\.\d+\.\d+\+([0-9a-f]{12}(\.dirty\.[0-9a-f]{16})?|unknown)$/);
+if (process.argv[2] === "--in-node") {
+  // One run of the command, in a process of its own: Node 22 crashes when
+  // hundreds of them follow each other in one.
+  const [wasm, ...args] = process.argv.slice(3);
+  const wasi = new WASI({ version: "preview1", args: ["iecf", ...args], preopens: { ".": process.cwd() }, returnOnExit: true });
+  process.exit(wasi.start(new WebAssembly.Instance(new WebAssembly.Module(readFileSync(wasm)), wasi.getImportObject())));
+}
 
-const main = { name: "main.st", text: "PROGRAM main\nVAR x : INT; END_VAR\nx := g; (* ünïcode *)\nEND_PROGRAM\n" };
-const gvl = { name: "gvl.st", text: "VAR_GLOBAL g : INT; END_VAR\n" };
+const [wasm, native, sources] = process.argv.slice(2).map((p) => resolve(p));
+if (!sources) {
+  console.error("usage: node test/iecf.mjs <iecf.wasm> <native iecf> <iecf's sources>");
+  process.exit(2);
+}
+const work = mkdtempSync(join(tmpdir(), "iecf-"));
+process.on("exit", () => rmSync(work, { recursive: true, force: true }));
 
-const strict = iecf.check([main, gvl]);
-assert.equal(strict.length, 1);
-assert.deepEqual(
-  { code: strict[0].code, file: strict[0].file, line: strict[0].line, column: strict[0].column },
-  { code: "E0010", file: "main.st", line: 3, column: 6 },
-);
-assert.deepEqual(iecf.check([main, gvl], { extensions: ["implicit-externals"] }), []);
-assert.throws(() => iecf.check([], { extensions: ["nope"] }), /no extension 'nope'/);
+const spawned = (program, args, cwd) => {
+  const r = spawnSync(program, args, { cwd, encoding: "utf8" });
+  if (r.error) throw r.error;
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+};
+const inNode = (args, cwd) => spawned(process.execPath, ["--no-warnings", import.meta.filename, "--in-node", wasm, ...args], cwd);
 
-// A check refused part-way leaves nothing for the next: its files are not
-// the next check's, nor its extensions.
-const stray = { name: "stray.st", text: "PROGRAM stray\nVAR y : INT; END_VAR\ny := nowhere;\nEND_PROGRAM\n" };
-assert.throws(() => iecf.check([stray], { extensions: ["implicit-externals", "nope"] }), /no extension 'nope'/);
-assert.deepEqual(iecf.check([gvl]), []);
-assert.equal(iecf.check([main, gvl]).length, 1);
+const engines = { "native iecf": (args, cwd) => spawned(native, args, cwd), Node: inNode };
+const written = (folder) =>
+  !existsSync(folder) ? {} : Object.fromEntries(readdirSync(folder).sort().map((f) => [f, readFileSync(join(folder, f), "latin1")]));
 
-// Text nested without limit is an error, not the end of the module.
-const deep = { name: "deep.st", text: main.text.replace("x := g;", `x := ${"(".repeat(100000)}g${")".repeat(100000)};`) };
-assert.match(iecf.check([deep, gvl])[0].message, /nested too deeply/);
-assert.equal(iecf.check([{ name: "base.st", text: main.text.replace("x := g;", "x := 1#0;") }, gvl])[0].code, "E0004");
-assert.equal(iecf.check([main, gvl]).length, 1);
+// A program's files and options, as iecf's harness reads them
+// (harness/src/main.rs, case_options and case_sources).
+const cases = join(sources, "harness/cases");
+function options(name) {
+  const flags = [];
+  const extensions = [];
+  for (const line of readFileSync(join(cases, `${name}.cycles`), "utf8").split("\n")) {
+    const [word, a, b] = line.split(" #")[0].trim().split(/\s+/);
+    if (word === "debug") flags.push("--debug");
+    else if (word === "extension") extensions.push("--extension", a);
+    else if (word === "dynamic-memory") flags.push("--dynamic-memory", a);
+    else if (["gvl", "qualified-gvl", "library", "qualified-library"].includes(word)) flags.push(`--${word}`, `${a}=${b}`);
+  }
+  const more = existsSync(join(cases, `${name}.d`))
+    ? readdirSync(join(cases, `${name}.d`)).filter((f) => f.endsWith(".st")).sort().map((f) => `${name}.d/${f}`)
+    : [];
+  return { flags, extensions, files: [`${name}.st`, ...more] };
+}
 
-// A large file, to grow the module's memory between calls.
-const big = { name: "big.st", text: main.text.replace("x := g;", "x := g;\n".repeat(20000)) };
-assert.equal(iecf.check([big, gvl]).length, 20000);
-assert.deepEqual(iecf.check([main, gvl], { extensions: ["implicit-externals"] }), []);
+const names = readdirSync(cases).filter((f) => f.endsWith(".st")).map((f) => f.slice(0, -3)).sort();
+if (names.length === 0) throw new Error(`no test programs in ${cases}`);
+let failures = 0;
+let built = 0;
+let refused = 0;
+function compare(what, args, files) {
+  const answers = Object.entries(engines).map(([engine, run], i) => {
+    const cwd = join(work, `run${i}`);
+    rmSync(cwd, { recursive: true, force: true });
+    mkdirSync(cwd);
+    for (const f of files) cpSync(join(cases, f), join(cwd, f), { recursive: true });
+    return [engine, { ...run(args, cwd), written: written(join(cwd, "out")) }];
+  });
+  const [, expected] = answers[0];
+  for (const [engine, answer] of answers.slice(1)) {
+    const differs = ["code", "stdout", "stderr"].filter((k) => answer[k] !== expected[k]);
+    for (const f of new Set([...Object.keys(expected.written), ...Object.keys(answer.written)]))
+      if (expected.written[f] !== answer.written[f]) differs.push(f);
+    if (differs.length > 0) {
+      failures++;
+      console.log(`FAIL  ${what}: ${engine} differs from the native iecf in ${differs.join(", ")}\n${answer.stderr.slice(0, 400)}`);
+    }
+  }
+  return expected;
+}
 
-console.log(`iecf ${iecf.version}: the wasm module checks as the command line does`);
+const version = compare("--version", ["--version"], []);
+for (const name of names) {
+  const { flags, extensions, files } = options(name);
+  const all = [`${name}.st`, ...(existsSync(join(cases, `${name}.d`)) ? [`${name}.d`] : [])];
+  const own = compare(name, ["build", "-o", "out", ...flags, ...extensions, ...files], all);
+  if (own.code !== 0 || Object.keys(own.written).length === 0) {
+    failures++;
+    console.log(`FAIL  ${name}: the native iecf does not build it\n${(own.stdout + own.stderr).slice(0, 400)}`);
+  } else built++;
+  if (extensions.length > 0) {
+    const without = compare(`${name} with no extension`, ["build", "-o", "out", ...flags, ...files], all);
+    if (without.code !== 0) refused++;
+  }
+}
+if (refused === 0) {
+  failures++;
+  console.log("FAIL  no program was refused: what iecf says of an error was not compared");
+}
+console.log(`${failures ? "FAIL " : "ok   "} ${version.stdout.trim()}: ${built} programs built and ${refused} refused, compared with the native iecf`);
+process.exit(failures ? 1 : 0);

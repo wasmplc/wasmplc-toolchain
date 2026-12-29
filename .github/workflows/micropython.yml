@@ -27,7 +27,7 @@ env:
   # Which build of this MicroPython it is: one more to publish the same
   # MicroPython again (micropython/ or the VM's configuration in
   # micropython/vm/ changed), 1 again at a new MicroPython.
-  BUILD: 1
+  BUILD: 2
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -88,9 +88,8 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/files"
           cd "$RUNNER_TEMP/micropython"
-          cp stamped.wasm "$RUNNER_TEMP/files/micropython.wasm"
           cp vm.tar "$RUNNER_TEMP/files/micropython-vm.tar"
-          cp mpy-cross.wasm mpy-cross-legacy.wasm "$RUNNER_TEMP/files/"
+          cp micropython-check.wasm mpy-cross.wasm mpy-cross-legacy.wasm "$RUNNER_TEMP/files/"
           cd "$GITHUB_WORKSPACE"
           tools/package-part.sh micropython "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP"/files/*
       - uses: actions/upload-artifact@v6
@@ -128,5 +127,5 @@ jobs:
           fi
           gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MicroPython $VERSION for WebAssembly, build $BUILD" \
-            --notes "The checker (micropython.wasm), the compiler (mpy-cross.wasm, and mpy-cross-legacy.wasm for a browser without exnref; WASI) and the VM's C (micropython-vm.tar) of [MicroPython $VERSION](https://github.com/micropython/micropython/releases/tag/v$VERSION), built by this repository." \
+            --notes "The checker (micropython-check.wasm), the compiler (mpy-cross.wasm, and mpy-cross-legacy.wasm for a browser without exnref; WASI) and the VM's C (micropython-vm.tar) of [MicroPython $VERSION](https://github.com/micropython/micropython/releases/tag/v$VERSION), built by this repository." \
             release/*

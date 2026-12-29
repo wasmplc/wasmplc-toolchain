@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "iecf-checker"
+name = "iecf-check"
 version = "0.1.0"
 dependencies = [
  "iecf-driver",

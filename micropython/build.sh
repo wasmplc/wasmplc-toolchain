@@ -5,7 +5,8 @@
 # does and writes nothing: exit 0 when it compiles, 1 with MicroPython's
 # error (file, line, message) on stderr.
 #
-#   micropython/build.sh OUT     -> OUT/checker.wasm, OUT/identity.json,
+#   micropython/build.sh OUT     -> OUT/micropython-check.wasm,
+#                                   OUT/identity.json,
 #                                   OUT/mpy-cross.wasm (the whole mpy-cross,
 #                                   for the build in the browser and on the
 #                                   server, exnref),
@@ -79,8 +80,8 @@ done
 wait
 $CC $CFLAGS -c "$HERE/check.c" -o "$OUT/obj/check_main.o"
 $CC $CFLAGS -c "$HERE/gccollect_wasm.c" -o "$OUT/obj/gccollect_wasm.o"
-$CC $LINK "$OUT"/obj/*.o -o "$OUT/checker.wasm" $LIBS
-"$WASM_OPT" -Oz $FEATURES "$OUT/checker.wasm" -o "$OUT/checker.wasm"
+$CC $LINK "$OUT"/obj/*.o -o "$OUT/micropython-check.wasm" $LIBS
+"$WASM_OPT" -Oz $FEATURES "$OUT/micropython-check.wasm" -o "$OUT/micropython-check.wasm"
 
 # The whole mpy-cross, for the build in the browser (js/src/build.js): its
 # own main.c and configuration, every emitter and the .mpy writer, with the
@@ -106,7 +107,7 @@ tag=$(sed -n 's/^#define MICROPY_GIT_TAG "\(.*\)"$/\1/p' "$OUT/native/genhdr/mpv
 hash=$(sed -n 's/^#define MICROPY_GIT_HASH "\(.*\)"$/\1/p' "$OUT/native/genhdr/mpversion.h")
 version=$(echo "$tag" | sed -E 's/^v//; s/\.g[0-9a-f]+(-dirty)?$//')
 printf '{"compiler":"micropython","version":"%s","commit":"%s"}\n' "$version" "$hash" > "$OUT/identity.json"
-node "$HERE/../tools/identity.mjs" "$OUT/checker.wasm" "$OUT/identity.json" "$OUT/stamped.wasm"
+node "$HERE/../tools/identity.mjs" "$OUT/micropython-check.wasm" "$OUT/identity.json" "$OUT/micropython-check.wasm"
 
 # The VM's C, with the configurations it was generated for.
 rm -rf "$OUT/vm" "$OUT/vm-build" && mkdir -p "$OUT/vm/debug" "$OUT/vm-build"
