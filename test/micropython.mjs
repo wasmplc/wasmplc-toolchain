@@ -3,6 +3,7 @@
 //
 //   node test/micropython.mjs <the folder>
 //
+// - both say one version, a number;
 // - the checker refuses what mpy-cross refuses, with its words and its line;
 // - mpy-cross.wasm, in both exception forms, writes the native one's .mpy, byte
 //   for byte;
@@ -15,6 +16,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
+import { identityOf } from "../js/src/identity.js";
 import { checkMicroPython } from "../js/src/micropython.js";
 import { runWasi } from "../js/src/wasi.js";
 
@@ -102,6 +104,15 @@ if (process.argv[3] === "--share") {
 
 const work = mkdtempSync(join(tmpdir(), "micropython-"));
 process.on("exit", () => rmSync(work, { recursive: true, force: true }));
+
+// ---- the version: a number, and one for all of them ----
+{
+  const { version } = identityOf(load(join(out, "micropython-check.wasm")));
+  assert.match(version, /^\d+\.\d+\.\d+(-preview)?$/, "the checker's version");
+  const said = runWasi(load(join(out, "mpy-cross.wasm")), ["--version"], {}).stdout;
+  assert.ok(said.includes(`MicroPython v${version} `), `mpy-cross.wasm says it is ${said}, the checker ${version}`);
+  console.log(`ok    the checker and mpy-cross are MicroPython ${version}`);
+}
 
 // ---- the checker and mpy-cross ----
 const shares = Math.max(1, Math.min(8, availableParallelism() - 1));

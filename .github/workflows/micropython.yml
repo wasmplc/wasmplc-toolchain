@@ -27,7 +27,7 @@ env:
   # Which build of this MicroPython it is: one more to publish the same
   # MicroPython again (micropython/ or the VM's configuration in
   # micropython/vm/ changed), 1 again at a new MicroPython.
-  BUILD: 2
+  BUILD: 3
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
