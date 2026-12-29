@@ -72,7 +72,10 @@ if [ -d "$B/clang" ]; then
   both "$B/clang/cc.wasm" $WASM_FEATURES_LIME1
 fi
 if [ -d "$B/wamrc" ]; then both "$B/wamrc/wamrc.wasm" $WASM_FEATURES_LIME1; fi
-if [ -d "$B/rust" ]; then both "$B/rust/rustc.wasm" $WASM_FEATURES_THREADS; fi
+if [ -d "$B/rust" ]; then
+  both "$B/rust/rustc-check.wasm" $WASM_FEATURES_THREADS
+  both "$B/rust/rustc.wasm" $WASM_FEATURES_THREADS
+fi
 if [ -d "$B/wasm-opt" ]; then
   both "$B/wasm-opt/wasm-opt-legacy.wasm" $WASM_FEATURES_GENERIC $EH
   legacy "$B/wasm-opt/wasm-opt-legacy.wasm" $WASM_FEATURES_GENERIC $EH

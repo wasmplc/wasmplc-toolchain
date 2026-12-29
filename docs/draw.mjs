@@ -61,7 +61,7 @@ draw("toolchain", "The whole toolchain", "Each tool is built, tested and release
   { head: "Compiled once", boxes: [["libs", "llvm", "LLVM's libraries", "for the three beside", 4]] },
   { head: "Tools, each a release", boxes: [
     ["t1", "file", "iecf", "Structured Text: compiler, checker"], ["t2", "file", "micropython", "Python: compiler, checker, VM"], ["t3", "file", "wasm-opt", "makes .wasm smaller and faster"],
-    ["t4", "file", "wamrc", ".wasm to machine code"], ["t5", "file", "cc", "C and C++: compiler, linker, checker"], ["t6", "file", "rustc", "Rust: compiler, libraries"]] },
+    ["t4", "file", "wamrc", ".wasm to machine code"], ["t5", "file", "cc", "C and C++: compiler, linker, checker"], ["t6", "file", "rustc", "Rust: compiler, libraries, checker"]] },
   { head: "Together", boxes: [["all", "step", "build.sh", "and the toolchain test", 2.5]] },
   { head: "Released", boxes: [["rel", "file", "toolchain-v<version>", "the one full release", 2.5]] },
   { head: "Run by", boxes: [["srv", "end", "an engineering server", undefined, 2], ["web", "end", "a browser", "the same files", 3]] },
@@ -116,10 +116,10 @@ part("cc", "cc's part", "One compiler and one checker for C and C++.",
   [["f", "file", "cc.wasm", "compiler and linker: clang, lld"], ["g", "file", "cc-check.wasm", "checker: clang's front end"], ["h", "file", "sysroot.tar, sysroot.pack", "headers and libraries: all; a build's"]],
   ["test/cc.mjs", "same bytes, same errors as LLVM's release"], "cc-v<version>-wasm-build<n>");
 
-part("rustc", "rustc's part", "The compiler, and the libraries a program links.",
+part("rustc", "rustc's part", "The compiler and the checker, each with its libraries. The checker makes no code: it has no LLVM.",
   [["a", "src", "sources/rust", "at a release"], ["b", "llvm", "LLVM's libraries", "archive 2, with threads"], ["c", "src", "Rust's own release", "the same version, compiles it"]], ["rust/build.sh"],
-  [["f", "file", "rustc.wasm", "compiler"], ["g", "file", "rust.pack", "the libraries"]],
-  ["test/rustc.mjs", "the same object as Rust's release; runs"], "rustc-v<version>-wasm-build<n>");
+  [["f", "file", "rustc.wasm", "compiler"], ["g", "file", "rust.pack", "the libraries a program links"], ["h", "file", "rustc-check.wasm", "checker: errors as one types"], ["i", "file", "rust-check.pack", "the checker's library"]],
+  ["test/rustc.mjs, rustc-check.mjs", "same object, same errors as Rust's release"], "rustc-v<version>-wasm-build<n>");
 
 draw("wamrc", "wamrc's part", "No other build of our WAMR to compare with, so the test has a Linux one made. Released as wamrc-v<version>-wasm-build<n>.", [
   { head: "Source", boxes: [["l1", "llvm", "LLVM's libraries", "archive 1, WebAssembly"], ["w", "src", "WAMR, our fork", "sources/wasm-micro-runtime"], ["l3", "llvm", "LLVM's libraries", "archive 3, Linux"]] },

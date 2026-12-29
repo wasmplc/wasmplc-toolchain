@@ -81,7 +81,7 @@ server's repository, with the released files. Nothing here runs on a controller.
 | `cc`: the C and C++ compiler, the one checker for both, the sysroot | WasmPLC's LLVM fork |
 | `wasm-opt`: the command, for a page and a server | Binaryen |
 | `wamrc` | WasmPLC's WAMR fork |
-| `rustc`: the compiler and the libraries | Rust |
+| `rustc`: the compiler and the libraries, the checker and its library | Rust |
 
 **MicroPython's compiler and its VM are one release.** `mpy-cross` writes a
 program's bytecode, and the VM that runs it is C, which `cc` compiles into that

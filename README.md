@@ -1,7 +1,7 @@
 # wasmplc-toolchain
 
-WasmPLC's toolchain: compilers, and checkers for Structured Text, MicroPython, C
-and C++, each built to WebAssembly once. An engineering server and a web browser
+WasmPLC's toolchain: compilers, and checkers for Structured Text, MicroPython, C,
+C++ and Rust, each built to WebAssembly once. An engineering server and a web browser
 (or Node) run the same files, with no native tools.
 
 It knows nothing of PLC projects. What a project is, and how these tools are
@@ -19,6 +19,7 @@ How each part is built, drawn: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Structured Text (and LD, FBD, SFC through it) | `iecf-check`: iecf's check (`iecf/`) | iecf, same version and commit | 1.9 MB |
 | MicroPython | `micropython-check`: MicroPython's own compiler, check only (`micropython/`) | MicroPython, same commit | 165 KB |
 | C and C++ | `cc-check`: clang's front end, of the same LLVM as `cc` (`clang/`) | `cc`, same commit | 23 MB (6.9 MB gzipped) |
+| Rust | `rustc-check`: rustc without LLVM, and a library of its own, `rust-check` (`rust/`) | `rustc`, same version and commit | 37 MB (9.8 MB gzipped), and 28 MB (8.4 MB gzipped) |
 
 Each checker is a WebAssembly file that checks source and produces nothing
 else. iecf and MicroPython's are the compilers themselves, at a pinned
@@ -218,6 +219,9 @@ the Rust libraries a `no_std` program for wasm32-unknown-unknown links
 | `rustc` | rustc 1.99.1, the compiler's binary (`rust/driver/`) | 89 MB (24.8 MB gzipped) |
 | `rust` | a pack of `core` and `compiler_builtins`, at `lib/rustlib/`, as rustc's sysroot `/` has them | 50 MB (15.0 MB gzipped) |
 
+| `rustc-check` | the checker: the same driver without LLVM, compiled for size (`rust/driver/check.rs`) | 37 MB (9.8 MB gzipped) |
+| `rust-check` | the checker's library: `core` for its names and types alone, without its functions' code and its documentation | 28 MB (8.4 MB gzipped) |
+
 The libraries are built for the WebAssembly features of the C a program is
 compiled from (`-Ctarget-cpu=mvp` with bulk-memory, sign-ext,
 mutable-globals, nontrapping-fptoint and multivalue; no reference-types), so
@@ -234,6 +238,15 @@ unchanged, and are compiled - as the libraries are, from its own `rust-src`
 commit, so no compiler is built for this machine. `test/rustc.mjs` compiles
 a program with the shipped files to a static library whose object is byte
 for byte that native rustc's, then links it with `cc.wasm` and runs it.
+
+`rustc-check` is run as `rustc` is, with `--emit=metadata` and
+`rust-check` for its library. It writes the errors and warnings a build
+gives, an index out of range and an overflow among them, which rustc itself
+finds only when it makes code. One kind is left to the build: what is wrong
+only with one value of a generic constant (`A::<5>`), for that is found by
+following every call into the libraries, whose functions it has not.
+`test/rustc-check.mjs` compares its messages with those of Rust's own release
+building the same programs.
 
 ## JavaScript: `js/`
 
