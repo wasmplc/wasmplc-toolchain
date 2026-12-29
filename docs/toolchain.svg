@@ -81,7 +81,7 @@ text{fill:#e8eef4}
 <text x="394" y="375" class="d">C and C++: compiler, linker, checker</text>
 <rect x="381" y="398" width="269" height="44" rx="8" class="f-filebg"/>
 <text x="394" y="417" class="m f">rustc</text>
-<text x="394" y="433" class="d">Rust: compiler, libraries</text>
+<text x="394" y="433" class="d">Rust: compiler, libraries, checker</text>
 <text x="690" y="90" class="d b">Together</text>
 <rect x="690" y="253" width="175" height="44" rx="8" class="f-bg s-edge"/>
 <text x="703" y="272" class="b">build.sh</text>

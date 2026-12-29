@@ -1171,6 +1171,9 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "rustc_driver_impl",
+ "rustc_interface",
+ "rustc_middle",
+ "rustc_session",
 ]
 
 [[package]]

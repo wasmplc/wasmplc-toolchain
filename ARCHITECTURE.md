@@ -29,7 +29,7 @@ A checker has its compiler's name and `-check`:
 | Structured Text | `iecf.wasm` | `iecf-check.wasm` |
 | Python | `mpy-cross.wasm` | `micropython-check.wasm` |
 | C and C++ | `cc.wasm` | `cc-check.wasm` |
-| Rust | `rustc.wasm` | none |
+| Rust | `rustc.wasm` | `rustc-check.wasm` |
 
 (MicroPython's is named after MicroPython, as its release is: `mpy-cross` is
 what MicroPython calls its compiler.) A checker is not part of a build: it gives
@@ -56,6 +56,7 @@ Which parts need our fork of LLVM, and so wait for it:
 | `cc`, `cc-check` | yes |
 | `wamrc` | yes, with the ESP32-S3's part of it |
 | `rustc` | yes |
+| `rustc-check` | no: it makes no code |
 
 wasi-sdk's clang is LLVM too, another version of it, compiled by the wasi-sdk
 project and downloaded. That version need not be our fork's: there clang only
@@ -66,7 +67,7 @@ makes is in a user's program, and `cc` is the fork.
 |---|---|
 | LLVM | `llvm/get.sh` downloads its release, which `llvm/build.sh` makes |
 | `cc`, `cc-check`, the `sysroot` pack | `clang/build.sh` |
-| `rustc`, `rust.pack` | `rust/build.sh` |
+| `rustc`, `rust.pack`, `rustc-check`, `rust-check.pack` | `rust/build.sh` |
 | `wamrc` | `wamrc/build.sh` |
 | `iecf`, `iecf-check` | `iecf/build.sh` |
 | `mpy-cross`, `micropython-check`, `micropython-vm` | `micropython/build.sh` |
@@ -135,5 +136,6 @@ WebAssembly, so LLVM's own release is what to compare with.
 | `test/llvm.mjs` | LLVM's tool test: a program links from the packed libraries, and runs |
 | `test/cc.mjs` | cc's tool test: the same bytes and the same errors as LLVM's own release |
 | `test/rustc.mjs` | rustc's tool test: the same object as Rust's own release, linked by `cc` and run |
+| `test/rustc-check.mjs` | its checker: the same errors as Rust's own release gives when it builds |
 | `test/wamrc.mjs` | wamrc's tool test: the same machine code as a Linux `wamrc` |
 | `test/toolchain.mjs` | the toolchain test: the released tools together build PLC programs in Structured Text, C and Python that compute what they must, their machine code, and a Rust program |

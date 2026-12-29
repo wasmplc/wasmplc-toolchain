@@ -23,7 +23,7 @@ concurrency: rustc-${{ github.ref }}
 env:
   # Which build of this Rust it is: one more to publish the same again
   # (rust/ or LLVM changed), 1 again at a new Rust.
-  BUILD: 1
+  BUILD: 2
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -56,7 +56,7 @@ jobs:
           built="$(tools/ci-built.sh rustc.yml "rustc-v$VERSION-wasm-build$BUILD" rustc \
             sources/rust sources/llvm-project rust rust-toolchain.toml llvm .gitmodules js/src package.json package-lock.json \
             tools/wasi-sdk.sh tools/source.sh tools/get-release.sh tools/no-paths.sh tools/pack.mjs tools/npm.sh tools/wasm-opt-pinned.sh \
-            tools/wasm-features.sh tools/package-part.sh tools/licenses test/rustc.mjs test/features.sh)"
+            tools/wasm-features.sh tools/package-part.sh tools/licenses test/rustc.mjs test/rustc-check.mjs test/features.sh)"
           case "$built" in published) echo "published already";; "") echo "to be built";; *) echo "built by run $built";; esac
           echo "built=$built" >> "$GITHUB_OUTPUT"
 
@@ -82,7 +82,10 @@ jobs:
       - name: Build
         run: tools/ci-run.sh rust/build.sh "$RUNNER_TEMP/part/rust"
       - name: Pack
-        run: tools/ci-run.sh tools/package-part.sh rustc=rust "$VERSION" "$BUILD" "$RUNNER_TEMP/release" "$RUNNER_TEMP/part/rust/rustc.wasm" "$RUNNER_TEMP/part/rust/rust.pack"
+        run: |
+          part="$RUNNER_TEMP/part/rust"
+          tools/ci-run.sh tools/package-part.sh rustc=rust "$VERSION" "$BUILD" "$RUNNER_TEMP/release" \
+            "$part/rustc.wasm" "$part/rust.pack" "$part/rustc-check.wasm" "$part/rust-check.pack"
 
       - name: cc, which links what the test compiles
         run: tools/get-release.sh cc "$RUNNER_TEMP/cc"
@@ -90,6 +93,8 @@ jobs:
         run: |
           CC_WASM="$RUNNER_TEMP/cc/cc.wasm" RUST_PACK="$RUNNER_TEMP/part/rust/rust.pack" \
             tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/rustc.mjs "$RUNNER_TEMP/part/rust/rustc.wasm" "$(rustc --print sysroot)"
+      - name: "Tool test: the checker, against Rust's own release"
+        run: tools/ci-run.sh node --no-warnings --experimental-wasm-exnref test/rustc-check.mjs "$RUNNER_TEMP/part/rust" "$(rustc --print sysroot)"
       - name: "Tool test: no feature beyond its own"
         run: tools/ci-run.sh test/features.sh "$RUNNER_TEMP/part"
 
@@ -128,5 +133,5 @@ jobs:
           fi
           gh release create "$release" --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "rustc $VERSION for WebAssembly, build $BUILD" \
-            --notes "rustc of [Rust $VERSION](https://github.com/rust-lang/rust/releases/tag/$VERSION), which compiles Rust to WebAssembly (rustc.wasm; WASI with threads), and the libraries a program links (rust.pack), built by this repository." \
+            --notes "rustc of [Rust $VERSION](https://github.com/rust-lang/rust/releases/tag/$VERSION), which compiles Rust to WebAssembly (rustc.wasm; WASI with threads), the libraries a program links (rust.pack), and the checker for an editor with its library (rustc-check.wasm, rust-check.pack), built by this repository." \
             release/*

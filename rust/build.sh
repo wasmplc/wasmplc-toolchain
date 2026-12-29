@@ -7,18 +7,22 @@
 # 2. the Rust libraries a program links (core, compiler_builtins), built from
 #    the installed Rust's own sources with the features of a program's C;
 # 3. rust/driver, the compiler's binary, built from sources/rust's
-#    compiler crates against the LLVM of 1.
+#    compiler crates against the LLVM of 1;
+# 4. the checker: the same driver without LLVM (rust/driver/check.rs), and a
+#    library for it, core without what only a build reads.
 #
-# 2 and 3 are compiled by the Rust release rust-toolchain.toml names, INSTALLED
+# 2 to 4 are compiled by the Rust release rust-toolchain.toml names, INSTALLED
 # (rustup; fetched when it is not): the same commit as sources/rust, so
 # the libraries it builds load in this rustc as in it.
 #
 #   rust/build.sh <out>   writes <out>/rustc.wasm and <out>/rust.pack (core
 #                         and compiler_builtins for wasm32-unknown-unknown,
-#                         at lib/rustlib/, where rustc's sysroot "/" has them)
+#                         at lib/rustlib/, where rustc's sysroot "/" has them),
+#                         <out>/rustc-check.wasm and <out>/rust-check.pack, the
+#                         checker and its library, laid out the same
 #
 # Needs rustup. LLVM's libraries are downloaded (llvm/get.sh); the compiler's
-# first build takes 10 minutes on 8 threads, a later one only what changed.
+# first build takes 15 minutes, a later one only what changed.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -46,8 +50,9 @@ export RUSTC_BOOTSTRAP=1
 #    Built afresh, a minute: cargo keeps those of other options beside them,
 #    and rustc refuses two libraries of one name.
 LIBS=$HERE/libs
+CPU="-Ctarget-cpu=mvp -Ctarget-feature=+bulk-memory,+sign-ext,+mutable-globals,+nontrapping-fptoint,+multivalue"
 rm -rf "$LIBS/target/wasm32-unknown-unknown"
-(cd "$LIBS" && RUSTFLAGS="-Ctarget-cpu=mvp -Ctarget-feature=+bulk-memory,+sign-ext,+mutable-globals,+nontrapping-fptoint,+multivalue$("$TOOLCHAIN/tools/no-paths.sh")" \
+(cd "$LIBS" && RUSTFLAGS="$CPU$("$TOOLCHAIN/tools/no-paths.sh")" \
   cargo build --quiet --release --target wasm32-unknown-unknown -Zbuild-std=core,compiler_builtins)
 
 # 3. The driver. What Rust's bootstrap gives the compiler's crates: its
@@ -97,4 +102,35 @@ rm -rf "$OUT/rust-libs" && mkdir -p "$P"
 for c in core compiler_builtins; do cp "$L"/lib$c-*.rlib "$P/"; done
 node "$HERE/../tools/pack.mjs" "$OUT/rust.pack" lib="$OUT/rust-libs/lib"
 rm -rf "$OUT/rust-libs"
-ls -l "$OUT/rustc.wasm" "$OUT/rust.pack"
+
+# 4. The checker. rustc's crates have a code generator only when asked for one;
+#    "dummy" is what they call none.
+(cd "$HERE/driver" && CFG_DEFAULT_CODEGEN_BACKEND=dummy \
+  cargo build --locked --profile small --no-default-features --features check --bin rustc-check --target $T)
+"$SDK/bin/llvm-strip" -o "$OUT/rustc-check.wasm" "$HERE/driver/target/$T/small/rustc-check.wasm"
+#    Which compiler it is, inside it, as in every checker.
+printf '{"compiler":"rustc","version":"%s","commit":"%s"}\n' "$CFG_RELEASE" "$(echo "$CFG_VER_HASH" | cut -c1-12)" > "$OUT/identity.json"
+node "$TOOLCHAIN/tools/identity.mjs" "$OUT/rustc-check.wasm" "$OUT/identity.json" "$OUT/rustc-check.wasm"
+
+#    Its library: core's description alone (--emit=metadata), without the
+#    functions' code, of the same sources less their documentation, each line of
+#    it left empty so that the others keep their numbers. compiler_builtins has
+#    nothing a program names: an empty one.
+S=$(rustc --print sysroot)/lib/rustlib/src/rust/library
+W=$(mktemp -d)
+trap 'rm -rf "$W"' EXIT
+cp -r "$S/core" "$S/stdarch" "$S/portable-simd" "$W/"
+find "$W" -name '*.rs' -exec sed -i -E 's@^[[:space:]]*//(!|/([^/]|$)).*$@@' {} +
+printf '#![feature(compiler_builtins)]\n#![compiler_builtins]\n#![no_std]\n' > "$W/compiler_builtins.rs"
+P=$W/libs/lib/rustlib/wasm32-unknown-unknown/lib
+mkdir -p "$P"
+description() { # <crate> <source> [option]...
+  crate=$1 from=$2; shift 2
+  rustc --crate-name "$crate" --edition=2024 --crate-type lib --emit=metadata="$P/lib$crate.rmeta" \
+    -Copt-level=3 -Cpanic=abort --target wasm32-unknown-unknown $CPU -Zforce-unstable-if-unmarked --cap-lints allow \
+    $("$TOOLCHAIN/tools/no-paths.sh" "$W=/rustc/lib/rustlib/src/rust/library") "$@" "$from"
+}
+description core "$W/core/src/lib.rs"
+description compiler_builtins "$W/compiler_builtins.rs" --extern core="$P/libcore.rmeta"
+node "$TOOLCHAIN/tools/pack.mjs" "$OUT/rust-check.pack" lib="$W/libs/lib"
+ls -l "$OUT/rustc.wasm" "$OUT/rust.pack" "$OUT/rustc-check.wasm" "$OUT/rust-check.pack"
