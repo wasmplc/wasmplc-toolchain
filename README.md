@@ -218,7 +218,6 @@ the Rust libraries a `no_std` program for wasm32-unknown-unknown links
 |---|---|---:|
 | `rustc` | rustc 1.99.1, the compiler's binary (`rust/driver/`) | 89 MB (24.8 MB gzipped) |
 | `rust` | a pack of `core` and `compiler_builtins`, at `lib/rustlib/`, as rustc's sysroot `/` has them | 50 MB (15.0 MB gzipped) |
-
 | `rustc-check` | the checker: the same driver without LLVM, compiled for size (`rust/driver/check.rs`) | 37 MB (9.8 MB gzipped) |
 | `rust-check` | the checker's library: `core` for its names and types alone, without its functions' code and its documentation | 28 MB (8.4 MB gzipped) |
 

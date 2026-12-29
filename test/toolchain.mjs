@@ -8,8 +8,9 @@
 // - small PLC programs in Structured Text, C and Python are built by calling the
 //   tools (test/plc/), run, and what they compute is checked;
 // - wamrc makes their machine code for each controller;
-// - a Rust program is compiled, linked by cc, and run (test/rustc.mjs).
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+// - a Rust program is compiled, linked by cc, and run (test/rustc.mjs);
+// - Rust's checker finds what the compiler finds (test/rustc-check.mjs).
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -100,6 +101,19 @@ const r = spawnSync(process.execPath, [...process.execArgv, join(import.meta.dir
   { encoding: "utf8", env: { ...process.env, CC_WASM: path("cc"), RUST_PACK: join(dist, rust.file) } });
 process.stdout.write(r.stdout);
 say(r.status === 0, "a Rust program", r.stderr);
+
+// ---- Rust's checker, with its library: the errors a build gives ----
+{
+  const checker = manifest.checkers.rustc;
+  say(sameCompiler(checker.identity, manifest.rust.identity), "rustc: the checker and the compiler are of one version", JSON.stringify([checker.identity, manifest.rust.identity]));
+  const folder = join(work, "rustc-check"); // by the names of rustc's release
+  mkdirSync(folder);
+  symlinkSync(join(dist, checker.file), join(folder, "rustc-check.wasm"));
+  symlinkSync(join(dist, manifest.rust.files["rust-check"].file), join(folder, "rust-check.pack"));
+  const c = spawnSync(process.execPath, [...process.execArgv, join(import.meta.dirname, "rustc-check.mjs"), folder, native], { encoding: "utf8" });
+  process.stdout.write(c.stdout);
+  say(c.status === 0, "the checker for Rust", c.stderr);
+}
 
 console.log(failures ? `\n${failures} failed` : "\nthe tools work together");
 process.exit(failures ? 1 : 0);

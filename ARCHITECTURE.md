@@ -138,4 +138,4 @@ WebAssembly, so LLVM's own release is what to compare with.
 | `test/rustc.mjs` | rustc's tool test: the same object as Rust's own release, linked by `cc` and run |
 | `test/rustc-check.mjs` | its checker: the same errors as Rust's own release gives when it builds |
 | `test/wamrc.mjs` | wamrc's tool test: the same machine code as a Linux `wamrc` |
-| `test/toolchain.mjs` | the toolchain test: the released tools together build PLC programs in Structured Text, C and Python that compute what they must, their machine code, and a Rust program |
+| `test/toolchain.mjs` | the toolchain test: the released tools together build PLC programs in Structured Text, C and Python that compute what they must, their machine code, a Rust program, and its checker |

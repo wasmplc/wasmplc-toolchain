@@ -146,7 +146,7 @@ draw("cc-inside", "Inside cc.wasm", "cc -O2 main.c -o main.wasm: what clang woul
 draw("toolchain-test", "How the toolchain is tested and released", "It compiles no tool: it takes their releases, all but LLVM's, which only the tools are linked from.", [
   { head: "Downloaded, hashes checked", boxes: [["r", "file", "the tools' releases", undefined, 1.5]] },
   { head: "Put together", boxes: [["b", "step", "build.sh", "into dist/", 1.5]] },
-  { head: "The toolchain test (test/toolchain.mjs)", boxes: [["c", "step", "The checkers", "find an error, and none in what is right"], ["p", "step", "Programs in Structured Text, C, Python", "built, run, their results checked"], ["m", "step", "Their machine code", "for each controller"], ["u", "step", "A Rust program", "linked by cc, and run"]] },
+  { head: "The toolchain test (test/toolchain.mjs)", boxes: [["c", "step", "The checkers", "find an error, and none in what is right"], ["p", "step", "Programs in Structured Text, C, Python", "built, run, their results checked"], ["m", "step", "Their machine code", "for each controller"], ["u", "step", "A Rust program", "linked by cc, run, and checked"]] },
   { head: "When all pass, and VERSION is new", boxes: [["o", "file", "toolchain-v<version>", undefined, 1.5]] },
 ], [["r", "b"], ["b", "c"], ["b", "p"], ["b", "m"], ["b", "u"], ["c", "o"], ["p", "o"], ["m", "o"], ["u", "o"]]);
 

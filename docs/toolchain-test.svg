@@ -63,7 +63,7 @@ text{fill:#e8eef4}
 <text x="410" y="259" class="d">for each controller</text>
 <rect x="397" y="282" width="328" height="44" rx="8" class="f-bg s-edge"/>
 <text x="410" y="301" class="b">A Rust program</text>
-<text x="410" y="317" class="d">linked by cc, and run</text>
+<text x="410" y="317" class="d">linked by cc, run, and checked</text>
 <text x="765" y="90" class="d b">When all pass, and VERSION is new</text>
 <rect x="765" y="195" width="251" height="44" rx="8" class="f-filebg"/>
 <text x="778" y="222" class="m f">toolchain-v&lt;version></text>
