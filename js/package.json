@@ -1,6 +1,6 @@
 {
   "name": "@wasmplc/toolchain",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Compilers and checkers built to WebAssembly, for the browser: checkers for Structured Text, MicroPython, C and C++, and a runner for the compilers",
   "type": "module",
   "license": "Apache-2.0 OR MIT",

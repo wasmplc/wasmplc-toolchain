@@ -3,7 +3,7 @@
 //
 //   {format: 2,
 //    releases: {tool: its release here},
-//    checkers: {name: {file, size, sha256, identity}},
+//    checkers: {the tool it checks for, <name>-check.wasm: {file, size, sha256, identity}},
 //    build: {files: {name: {file, size, sha256}}, identity},
 //    rust: {files: {...}, identity}}
 //
@@ -13,7 +13,6 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { identityOf } from "../js/src/identity.js";
-import { stamped } from "./identity.mjs";
 
 const [releases, out] = process.argv.slice(2);
 const TOOLS = ["cc", "iecf", "micropython", "rustc", "wamrc", "wasm-opt"];
@@ -35,18 +34,15 @@ function released(tool, file) {
 }
 
 const checkers = {};
-for (const [name, tool, file, compiler] of [["iecf", "iecf", "iecf.wasm"], ["micropython", "micropython", "micropython.wasm"], ["clang", "cc", "checker.wasm", "clang"]]) {
-  let bytes = released(tool, file);
-  // (clang's: the version cc says it is, LLVM's own; the commit tells the fork)
-  if (!identityOf(new WebAssembly.Module(bytes)))
-    bytes = stamped(bytes, { compiler, version: release[tool].version.replace(/-wasmplc\.\d+$/, ""), commit: release[tool].commit.slice(0, 12) });
-  checkers[name] = { ...put(name, "wasm", bytes), identity: identityOf(new WebAssembly.Module(bytes)) };
+for (const name of ["iecf", "micropython", "cc"]) {
+  const bytes = released(name, `${name}-check.wasm`);
+  checkers[name] = { ...put(`${name}-check`, "wasm", bytes), identity: identityOf(new WebAssembly.Module(bytes)) };
 }
 
 const files = {};
 for (const [name, tool, file] of [
   ["cc", "cc", "cc.wasm"],
-  ["iecf", "iecf", "iecf-cli.wasm"], // (iecf.wasm is its checker)
+  ["iecf", "iecf", "iecf.wasm"],
   ["mpy-cross", "micropython", "mpy-cross.wasm"],
   ["mpy-cross-legacy", "micropython", "mpy-cross-legacy.wasm"],
   ["wamrc", "wamrc", "wamrc.wasm"],
@@ -67,7 +63,7 @@ const manifest = {
   build: {
     files,
     identity: {
-      cc: checkers.clang.identity,
+      cc: checkers.cc.identity,
       compiler: checkers.iecf.identity,
       micropython: release.micropython.commit,
       binaryen: release["wasm-opt"].version,
@@ -81,5 +77,5 @@ const manifest = {
   },
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-for (const [name, c] of [...Object.entries(checkers), ...Object.entries(files), ...Object.entries(manifest.rust.files)])
+for (const [name, c] of [...Object.entries(checkers).map(([n, c]) => [`${n}-check`, c]), ...Object.entries(files), ...Object.entries(manifest.rust.files)])
   console.log(name.padEnd(16), String(c.size).padStart(9), "bytes ", c.file);

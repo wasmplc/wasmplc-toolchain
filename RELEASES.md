@@ -59,25 +59,7 @@ Two things start it (`.github/workflows/toolchain.yml`):
 2. **A change of what puts them together, tests them, or loads them in a page**
    (`build.sh`, `tools/`, `test/`, `js/`). No tool's release covers it.
 
-```
-  the tools' releases (all but LLVM's, which only the tools are linked from)
-                             |
-                             | downloaded, hashes checked
-                             v
-                    build.sh, into dist/
-                             |
-                             v
-             the toolchain test (test/toolchain.mjs)
-   the checkers find an error, and none in what is right
-   PLC programs in Structured Text, C and Python: built by calling
-     the tools, run, and what they compute is checked
-   their machine code for each controller
-   a Rust program, linked by cc, and run
-                             |
-                fails <------+------> passes
-                  |                     |
-           nothing published     a new VERSION: release toolchain-v<version>
-```
+![How the toolchain is tested and released](docs/toolchain-test.svg)
 
 It compiles no tool. **What releases the toolchain is its version**: `VERSION`
 in the workflow, made another one in a pull request. Merging it publishes the
@@ -112,20 +94,7 @@ new one when it is built again.
 
 ## LLVM: WasmPLC's fork is the base
 
-```
- standard LLVM + Espressif's ESP32-S3 + our fixes
-                        |
-                        v
-                 our LLVM fork                    wasi-sdk
-             (built once for all)         (C library, C++ library)
-                        |                            |
-        +---------------+---------------+            |
-        v               v               v            |
-      wamrc           rustc    cc + one checker  <---+
-                                for C and C++
-
- on their own:  iecf <- Rust    wasm-opt <- Binaryen    micropython <- wasi-sdk
-```
+![One LLVM under three tools](docs/llvm-fork.svg)
 
 Until 2026-12-28 zig stood above it: `cc` was made to be `zig cc`, byte for
 byte, with zig's headers, C library and options, and the fork had to be the LLVM
@@ -178,17 +147,6 @@ processor. There is no fork per platform; Espressif's RISC-V chips (C3, C6, H2,
 P4) need none.
 
 ### The two releases of LLVM
-
-```
- the fork, github.com/wasmplc/llvm-project       this repository
-
- 1. the source: a tag                            2. the compiled LLVM
-    llvmorg-22.1.8-wasmplc.1     ----------->       llvm-v22.1.8-wasmplc.1-wasm-build1
-                                                               |
-                                               +---------------+--------------+
-                                               v               v              v
-                                       cc + the checker      wamrc          rustc
-```
 
 1. **The source release** is a tag of the fork,
    `llvmorg-<LLVM's version>-wasmplc.<n>`: `<n>` is 1 at a new LLVM, and one

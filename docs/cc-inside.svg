@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 926 292" width="926" height="292" role="img" aria-label="Inside cc.wasm">
+<!-- drawn by docs/draw.mjs: change it there -->
+<style>
+text{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px}
+.t{font-size:22px;font-weight:700}
+.h{font-size:15px;font-weight:700}
+.d{font-size:13px}
+.b{font-weight:600}
+.on{font-weight:700}
+.m{font-family:Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:13.5px;font-weight:600}
+.ln{stroke-width:1.5;fill:none}
+.f-bg{fill:#ffffff}
+.f-dim{fill:#5a6875}
+.f-lane{fill:#f5f7f9}
+.f-src{fill:#e6ebf0}
+.f-heavybg{fill:#fdeee4}
+.f-filebg{fill:#e0f3f0}
+.s-edge{stroke:#d5dce4}
+.s-heavy{stroke:#b4490f}
+text{fill:#16202b}
+.d{fill:#5a6875}
+.f{fill:#0b6b61}
+.hv{fill:#b4490f}
+.on{fill:#ffffff}
+.ln{stroke:#5a6875}
+@media (prefers-color-scheme:dark){
+.f-bg{fill:#12181f}
+.f-dim{fill:#9babb9}
+.f-lane{fill:#1a222b}
+.f-src{fill:#2a3541}
+.f-heavybg{fill:#38241a}
+.f-filebg{fill:#15332f}
+.s-edge{stroke:#33404d}
+.s-heavy{stroke:#f0965a}
+text{fill:#e8eef4}
+.d{fill:#9babb9}
+.f{fill:#5cc9ba}
+.hv{fill:#f0965a}
+.on{fill:#0d1318}
+.ln{stroke:#9babb9}
+}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="f-dim"/></marker></defs>
+<rect x="0.5" y="0.5" width="925" height="291" rx="14" class="f-bg s-edge"/>
+<text x="24" y="38" class="t">Inside cc.wasm</text>
+<text x="24" y="62" class="d">cc -O2 main.c -o main.wasm: what clang would start as other programs runs in the same process.</text>
+<text x="24" y="90" class="d b">It reads, at /cc</text>
+<rect x="24" y="108" width="297" height="44" rx="8" class="f-src"/>
+<text x="37" y="127" class="b">/cc/lib/clang, /cc/sysroot/include</text>
+<text x="37" y="143" class="d">the headers</text>
+<rect x="24" y="166" width="297" height="44" rx="8" class="f-src"/>
+<text x="37" y="193" class="b">main.c</text>
+<rect x="24" y="224" width="297" height="44" rx="8" class="f-src"/>
+<text x="37" y="243" class="b">/cc/sysroot/lib</text>
+<text x="37" y="259" class="d">the libraries</text>
+<rect x="361" y="166" width="175" height="44" rx="8" class="f-bg s-edge"/>
+<text x="374" y="185" class="b">clang's driver</text>
+<text x="374" y="201" class="d">reads the command line</text>
+<rect x="576" y="166" width="83" height="44" rx="8" class="f-bg s-edge"/>
+<text x="589" y="185" class="b">compile</text>
+<text x="589" y="201" class="d">clang</text>
+<rect x="699" y="166" width="60" height="44" rx="8" class="f-bg s-edge"/>
+<text x="712" y="185" class="b">link</text>
+<text x="712" y="201" class="d">lld</text>
+<rect x="799" y="166" width="103" height="44" rx="8" class="f-filebg"/>
+<text x="812" y="193" class="m f">main.wasm</text>
+<path class="ln" d="M323 188H357" marker-end="url(#a)"/>
+<path class="ln" d="M538 188H572" marker-end="url(#a)"/>
+<path class="ln" d="M323 130H556V188H572" marker-end="url(#a)"/>
+<path class="ln" d="M661 188H695" marker-end="url(#a)"/>
+<path class="ln" d="M323 246H679V188H695" marker-end="url(#a)"/>
+<path class="ln" d="M761 188H795" marker-end="url(#a)"/>
+</svg>
