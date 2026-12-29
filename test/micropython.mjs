@@ -47,7 +47,7 @@ const OTHER_BYTES = ["basics/int_64_basics.py", "basics/int_big1.py"];
 // ---- one share of the programs, in a process of its own ----
 if (process.argv[3] === "--share") {
   const [share, shares, work] = [Number(process.argv[4]), Number(process.argv[5]), process.argv[6]];
-  const checker = load(join(out, "stamped.wasm"));
+  const checker = load(join(out, "micropython-check.wasm"));
   const forms = { "mpy-cross.wasm": load(join(out, "mpy-cross.wasm")), "mpy-cross-legacy.wasm": load(join(out, "mpy-cross-legacy.wasm")) };
   const programs = [];
   for (const folder of ["basics", "float", "micropython", "misc", "stress", "perf_bench"])

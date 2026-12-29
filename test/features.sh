@@ -61,8 +61,8 @@ both() { fits "$@"; none_of_it "$@"; }
 # (a tool's folder that is there has all of its files)
 [ -d "$B/micropython" ] || [ -d "$B/clang" ] || [ -d "$B/wasm-opt" ] || [ -d "$B/wamrc" ] || [ -d "$B/rust" ] || { echo "features: no tool in $B" >&2; exit 1; }
 if [ -d "$B/micropython" ]; then
-  both "$B/micropython/checker.wasm" $WASM_FEATURES_GENERIC $EH
-  legacy "$B/micropython/checker.wasm" $WASM_FEATURES_GENERIC $EH
+  both "$B/micropython/micropython-check.wasm" $WASM_FEATURES_GENERIC $EH
+  legacy "$B/micropython/micropython-check.wasm" $WASM_FEATURES_GENERIC $EH
   both "$B/micropython/mpy-cross-legacy.wasm" $WASM_FEATURES_GENERIC $EH
   legacy "$B/micropython/mpy-cross-legacy.wasm" $WASM_FEATURES_GENERIC $EH
   both "$B/micropython/mpy-cross.wasm" $WASM_FEATURES_GENERIC $EH

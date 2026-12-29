@@ -1,5 +1,5 @@
 [package]
-name = "iecf-checker"
+name = "iecf-check"
 description = "iecf's check as a WebAssembly checker for the browser"
 version = "0.1.0"
 edition = "2024"

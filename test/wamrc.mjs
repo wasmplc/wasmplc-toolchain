@@ -72,10 +72,10 @@ async function all(jobs) {
 // ---- programs, for each controller ----
 const cases = resolve(import.meta.dirname, "../sources/iecf/harness/cases");
 const file = (name) => join(tools, name);
-const made = await programs({ cc: file("cc.wasm"), sysroot: file("sysroot.pack"), iecf: file("iecf-cli.wasm"), mpyCross: file("mpy-cross.wasm"), wasmOpt: file("wasm-opt.wasm"), vm: tools });
+const made = await programs({ cc: file("cc.wasm"), sysroot: file("sysroot.pack"), iecf: file("iecf.wasm"), mpyCross: file("mpy-cross.wasm"), wasmOpt: file("wasm-opt.wasm"), vm: tools });
 for (const { name, wasm: program, check } of made) check(program), say(true, `${name}: built, and runs`);
 // Of iecf's: every tenth that is one file with no options.
-const compilers = { cc: new WebAssembly.Module(readFileSync(file("cc.wasm"))), iecf: new WebAssembly.Module(readFileSync(file("iecf-cli.wasm"))), sysroot: unpack(readFileSync(file("sysroot.pack"))) };
+const compilers = { cc: new WebAssembly.Module(readFileSync(file("cc.wasm"))), iecf: new WebAssembly.Module(readFileSync(file("iecf.wasm"))), sysroot: unpack(readFileSync(file("sysroot.pack"))) };
 const plain = readdirSync(cases).filter((f) => f.endsWith(".st") && !readdirSync(cases).includes(f.replace(".st", ".d"))
   && !/^(debug|extension|dynamic-memory|(qualified-)?(gvl|library))\b/m.test(readFileSync(join(cases, f.replace(".st", ".cycles")), "utf8"))).sort();
 for (const f of plain.filter((_, i) => i % 10 === 0)) made.push({ name: f, wasm: structuredText(compilers, f, readFileSync(join(cases, f), "utf8")) });
@@ -98,7 +98,7 @@ for (const [controller, { args }] of Object.entries(CONTROLLERS)) {
 }
 
 // ---- large modules, for each processor ----
-await all(["micropython.wasm", "mpy-cross.wasm"].flatMap((name) => PROCESSORS.map((_, i) => async () => {
+await all(["micropython-check.wasm", "mpy-cross.wasm"].flatMap((name) => PROCESSORS.map((_, i) => async () => {
   const r = await started(process.execPath, [...process.execArgv, import.meta.filename, wasm, linux, tools, `${name}:${i}`]);
   process.stdout.write(r.text);
   if (r.code) failures++;
