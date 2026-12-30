@@ -16,7 +16,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { identityOf, sameCompiler } from "../js/src/identity.js";
-import { runWasi } from "../js/src/wasi.js";
+import { runWasi, runWasiThreads } from "../js/src/wasi.js";
 import { load as loadIecf } from "../js/src/iecf.js";
 import { checkMicroPython } from "../js/src/micropython.js";
 import { checkC } from "../js/src/c.js";
@@ -40,6 +40,29 @@ const bytesOf = (entry) => readFileSync(join(dist, entry.file));
 say(every.every((e) => createHash("sha256").update(bytesOf(e)).digest("hex") === e.sha256), `${every.length} files, each the one the manifest names`);
 say(readdirSync(dist).sort().join() === [...every.map((e) => e.file), "manifest.json"].sort().join(), "and no other file", readdirSync(dist).join("\n"));
 for (const [tool, release] of Object.entries(manifest.releases)) console.log(`       ${tool.padEnd(12)} ${release}`);
+
+// ---- a browser's worker, where a page passes none of its own ----
+{
+  // A program that only imports a shared memory; the worker goes no further
+  // than being made.
+  const program = Uint8Array.from([
+    0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 2, 16, 1, 3, ...Buffer.from("env"), 6, ...Buffer.from("memory"), 2, 3, 1, 1,
+  ]);
+  const { process: node, Worker: before } = globalThis;
+  let why;
+  try {
+    globalThis.process = undefined;
+    globalThis.Worker = class {
+      constructor(url, { type }) {
+        throw new Error(`made: ${type} ${String(url).split("/").pop()}`);
+      }
+    };
+    await runWasiThreads(program, [], {}).catch((error) => (why = error.message));
+  } finally {
+    Object.assign(globalThis, { process: node, Worker: before });
+  }
+  say(why === "made: module wasi-thread.js", "a program's threads run in a browser's own workers", why);
+}
 
 // ---- the checkers: an error found, and none in what is right ----
 {
