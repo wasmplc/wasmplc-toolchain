@@ -148,9 +148,10 @@ async function workers(make) {
       return { onMessage: (f) => (w.onmessage = (e) => f(e.data)), onError: (f) => (w.onerror = f), terminate: () => w.terminate() };
     };
   }
-  const { Worker } = await import("node:worker_threads");
+  // Not named Worker: that would hide the browser's, above.
+  const { Worker: NodeWorker } = await import("node:worker_threads");
   return (url, data) => {
-    const w = new Worker(url);
+    const w = new NodeWorker(url);
     w.postMessage(data);
     return { onMessage: (f) => w.on("message", f), onError: (f) => w.on("error", f), terminate: () => w.terminate() };
   };
