@@ -18,6 +18,7 @@ on:
       - test/toolchain.mjs
       - test/plc/**
       - test/rustc.mjs
+      - test/rustc-check.mjs
       - .github/workflows/toolchain.yml
   push:
     branches: [main]
@@ -29,6 +30,7 @@ on:
       - test/toolchain.mjs
       - test/plc/**
       - test/rustc.mjs
+      - test/rustc-check.mjs
       - .github/workflows/toolchain.yml
   workflow_run:
     workflows: [iecf, micropython, wasm-opt, cc, wamrc, rustc]
@@ -42,7 +44,7 @@ concurrency: toolchain-${{ github.ref }}
 
 env:
   # The toolchain's version: another one is what releases it.
-  VERSION: 0.3.0
+  VERSION: 0.4.0
   # A pull request's own commit, not GitHub's trial merge of it with main: the
   # files are known by the commit they were built from.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}

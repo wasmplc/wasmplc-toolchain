@@ -34,7 +34,7 @@ function released(tool, file) {
 }
 
 const checkers = {};
-for (const name of ["iecf", "micropython", "cc"]) {
+for (const name of ["iecf", "micropython", "cc", "rustc"]) {
   const bytes = released(name, `${name}-check.wasm`);
   checkers[name] = { ...put(`${name}-check`, "wasm", bytes), identity: identityOf(new WebAssembly.Module(bytes)) };
 }
@@ -72,7 +72,12 @@ const manifest = {
     },
   },
   rust: {
-    files: { rustc: put("rustc", "wasm", released("rustc", "rustc.wasm")), rust: put("rust", "pack", released("rustc", "rust.pack")) },
+    files: {
+      rustc: put("rustc", "wasm", released("rustc", "rustc.wasm")),
+      rust: put("rust", "pack", released("rustc", "rust.pack")),
+      // the library of the checker, rustc-check
+      "rust-check": put("rust-check", "pack", released("rustc", "rust-check.pack")),
+    },
     identity: { ...of("rustc"), commit: release.rustc.commit.slice(0, 12) },
   },
 };
